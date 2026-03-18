@@ -1,0 +1,40 @@
+cmake_minimum_required(VERSION 3.25)
+
+project(
+  radar_sender
+  VERSION 1.0.0
+  LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+include(CTest)
+enable_testing()
+
+list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
+
+include(CompilerWarnings)
+include(Dependencies)
+
+add_executable(radar_sender_app
+  src/app/main.cpp
+)
+
+target_compile_features(radar_sender_app PRIVATE cxx_std_20)
+sender_apply_warnings(radar_sender_app)
+
+add_executable(sender_unit_tests
+  tests/unit/config/config_manager_tests.cpp
+)
+
+target_link_libraries(sender_unit_tests
+  PRIVATE
+    GTest::gtest_main
+)
+
+target_compile_features(sender_unit_tests PRIVATE cxx_std_20)
+sender_apply_warnings(sender_unit_tests)
+
+include(GoogleTest)
+gtest_discover_tests(sender_unit_tests DISCOVERY_MODE PRE_TEST)
