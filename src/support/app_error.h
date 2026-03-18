@@ -6,6 +6,8 @@ enum class AppError {
   kOk = 0,
   kInvalidArgument,
   kOutOfRange,
+  kNotFound,
+  kParseError,
   kInternal,
 };
 

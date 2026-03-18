@@ -25,7 +25,10 @@ target_compile_features(radar_sender_app PRIVATE cxx_std_20)
 sender_apply_warnings(radar_sender_app)
 
 add_executable(sender_unit_tests
+  src/config/config_manager.cpp
+  src/config/config_validation.cpp
   tests/unit/config/config_manager_tests.cpp
+  tests/integration/startup_config_tests.cpp
   tests/unit/support/byte_writer_tests.cpp
   tests/unit/support/status_tests.cpp
 )
@@ -33,6 +36,7 @@ add_executable(sender_unit_tests
 target_link_libraries(sender_unit_tests
   PRIVATE
     GTest::gtest_main
+    tomlplusplus::tomlplusplus
 )
 
 target_compile_features(sender_unit_tests PRIVATE cxx_std_20)
@@ -40,6 +44,10 @@ sender_apply_warnings(sender_unit_tests)
 target_include_directories(sender_unit_tests
   PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/src"
+)
+target_compile_definitions(sender_unit_tests
+  PRIVATE
+    RADAR_SENDER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
 )
 
 include(GoogleTest)

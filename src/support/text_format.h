@@ -14,6 +14,10 @@ inline std::string_view toString(AppError error) {
       return "invalid_argument";
     case AppError::kOutOfRange:
       return "out_of_range";
+    case AppError::kNotFound:
+      return "not_found";
+    case AppError::kParseError:
+      return "parse_error";
     case AppError::kInternal:
       return "internal";
   }
