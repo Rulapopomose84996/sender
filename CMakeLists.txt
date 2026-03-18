@@ -27,10 +27,14 @@ sender_apply_warnings(radar_sender_app)
 add_executable(sender_unit_tests
   src/config/config_manager.cpp
   src/config/config_validation.cpp
+  src/protocol/crc32c.cpp
   src/protocol/protocol_encoder.cpp
+  src/protocol/raw_data_generator.cpp
   tests/unit/config/config_manager_tests.cpp
   tests/integration/startup_config_tests.cpp
   tests/unit/protocol/protocol_encoder_tests.cpp
+  tests/unit/protocol/raw_data_generator_tests.cpp
+  tests/unit/protocol/crc32c_tests.cpp
   tests/unit/support/byte_writer_tests.cpp
   tests/unit/support/status_tests.cpp
 )
