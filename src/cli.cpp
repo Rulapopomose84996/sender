@@ -2,6 +2,7 @@
 
 #include <array>
 #include <charconv>
+#include <cmath>
 #include <limits>
 #include <stdexcept>
 #include <string>
@@ -40,6 +41,9 @@ double parse_double(std::string_view value, const char* field_name) {
     const double parsed = std::stod(copy, &consumed);
     if (consumed != copy.size()) {
       throw std::invalid_argument(std::string(field_name) + " must be a number");
+    }
+    if (!std::isfinite(parsed)) {
+      throw std::invalid_argument(std::string(field_name) + " must be finite");
     }
     return parsed;
   } catch (const std::invalid_argument&) {

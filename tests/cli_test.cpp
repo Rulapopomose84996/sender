@@ -154,6 +154,18 @@ TEST(CliTest, RejectsOversizedRateTokenWithInvalidArgument) {
                std::invalid_argument);
 }
 
+TEST(CliTest, RejectsNonFiniteRateTokensWithInvalidArgument) {
+  for (const char* token : {"nan", "inf", "-inf"}) {
+    SCOPED_TRACE(token);
+    auto args = MakeValidArgsWithoutRateTarget();
+    args.insert(args.end(), {"--target-gbps", token});
+    auto argv = ToArgv(args);
+
+    EXPECT_THROW(static_cast<void>(demo::parse_args(static_cast<int>(argv.size()), argv.data())),
+                 std::invalid_argument);
+  }
+}
+
 TEST(CliTest, DefaultsToBestEffortModeWithoutRateTarget) {
   auto args = MakeValidArgsWithoutRateTarget();
   auto argv = ToArgv(args);
