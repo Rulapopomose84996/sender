@@ -10,6 +10,10 @@ temp_root="${repo_root}/tempdata"
 ifname="${DEMO_IFNAME:-lo}"
 backend="${DEMO_XDP_BACKEND:-auto}"
 duration_sec="${DEMO_DURATION_SEC:-1}"
+cpu="${DEMO_CPU:-0}"
+rate_mode="${DEMO_RATE_MODE:-target-gbps}"
+target_gbps="${DEMO_TARGET_GBPS:-10}"
+target_pps="${DEMO_TARGET_PPS:-}"
 attach_cleanup=0
 
 case "$duration_sec" in
@@ -48,6 +52,22 @@ else
   "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname"
 fi
 
+rate_args=()
+case "$rate_mode" in
+  target-gbps)
+    rate_args+=(--target-gbps "$target_gbps")
+    ;;
+  target-pps)
+    rate_args+=(--target-pps "${target_pps:-1000000}")
+    ;;
+  best-effort)
+    ;;
+  *)
+    echo "run_demo.sh: unsupported DEMO_RATE_MODE='$rate_mode'" >&2
+    exit 1
+    ;;
+esac
+
 if ! DEMO_XDP_BACKEND="$backend" "$binary" \
   --ifname "$ifname" \
   --queue-id 0 \
@@ -60,11 +80,11 @@ if ! DEMO_XDP_BACKEND="$backend" "$binary" \
   --block-bytes 4096 \
   --blocks-per-burst 1 \
   --burst-size 32 \
-  --cpu 0 \
+  --cpu "$cpu" \
   --duration-sec "$duration_sec" \
   --stats-interval-ms 1000 \
   --pattern counter \
-  --target-gbps 10 >"$log_file" 2>&1; then
+  "${rate_args[@]}" >"$log_file" 2>&1; then
   cat "$log_file" >&2
   exit 1
 fi
