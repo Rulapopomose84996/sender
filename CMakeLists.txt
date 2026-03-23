@@ -22,7 +22,7 @@ add_custom_target(sender_demo
 if(BUILD_TESTING)
   include(GoogleTest)
 
-  add_executable(sender_tests
+  add_executable(demo_tests
     tests/protocol_test.cpp
     tests/packet_builder_test.cpp
     tests/iq_generator_test.cpp
@@ -30,8 +30,8 @@ if(BUILD_TESTING)
     tests/xdp_tx_test.cpp
   )
 
-  target_link_libraries(sender_tests PRIVATE sender_options GTest::gtest_main)
-  sender_apply_warnings(sender_tests)
+  target_link_libraries(demo_tests PRIVATE sender_options GTest::gtest_main)
+  sender_apply_warnings(demo_tests)
 
-  gtest_discover_tests(sender_tests DISCOVERY_TIMEOUT 30)
+  gtest_discover_tests(demo_tests DISCOVERY_TIMEOUT 30)
 endif()

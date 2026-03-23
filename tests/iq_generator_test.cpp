@@ -3,5 +3,5 @@
 #include "demo/iq_generator.h"
 
 TEST(IqGeneratorTest, CompilesWithPlaceholderHeader) {
-  SUCCEED();
+  FAIL() << "iq generator not implemented";
 }

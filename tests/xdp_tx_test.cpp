@@ -3,5 +3,5 @@
 #include "demo/xdp_tx.h"
 
 TEST(XdpTxTest, CompilesWithPlaceholderHeader) {
-  SUCCEED();
+  FAIL() << "xdp tx not implemented";
 }
