@@ -258,6 +258,54 @@ supports-eeprom-access: no
 supports-register-dump: yes
 supports-priv-flags: no
 
+## Task 11 Verification Addendum
+
+### Verified build requirements
+
+The sender build was verified on this host with:
+
+- `cmake 3.28.3`
+- `gcc/g++ 13.3.0`
+- `clang/clang++ 18.1.3`
+- `ninja 1.11.1`
+- `pkg-config 1.8.1`
+- `libbpf 1.3.0`
+- `/usr/include/linux/if_xdp.h`, `/usr/include/bpf/bpf.h`, and `/usr/include/bpf/libbpf.h`
+
+### Verified commands
+
+```bash
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+bash -n scripts/collect_platform_baseline.sh
+bash -n scripts/setup_af_xdp.sh
+bash -n scripts/run_demo.sh
+./scripts/run_demo.sh
+```
+
+### Runtime evidence
+
+The bounded runtime invocation reported:
+
+```text
+demo_sender: using mockable XDP backend; no real packet transmission yet
+demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10537 tx_errors=0 backend_submits=692373 backend_polls=230791
+demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10498 tx_errors=0 backend_submits=692373 backend_polls=230791
+```
+
+Interpretation:
+
+- This is a functional-stage single-port baseline, not a real AF_XDP transmit measurement.
+- The current mock-backend run exceeded the later `6 Gbps` optimization target, but that does not satisfy the hardware target.
+- Real AF_XDP transmit evidence is still not captured on this host.
+
+### Current limitations
+
+- The sender path remains mockable; the runtime does not yet prove real AF_XDP packet transmission.
+- `6 Gbps` is still an optimization target for the real transmit path, not a verified line-rate result.
+- The loopback preflight path skips attach, so the bounded demo run is intentionally host-safe rather than hardware-validating.
+
 ---
 netlink error: Operation not permitted
 Settings for enp2s0:
