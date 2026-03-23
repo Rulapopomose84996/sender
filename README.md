@@ -1,6 +1,6 @@
 # AF_XDP Radar Sender Demo
 
-This repository is being reshaped into a demo-only project for an AF_XDP-based radar IQ sender. The goal is to keep the codebase focused on a single transmit path, a minimal custom packet format, and the host baseline needed to decide whether AF_XDP zero-copy is viable on the current machine.
+This repository is currently a placeholder for a demo-only AF_XDP radar IQ sender. The goal is to keep the codebase focused on a single transmit path, a minimal custom packet format, and the host baseline needed to decide whether AF_XDP zero-copy is viable on the current machine.
 
 ## Workflow
 
@@ -18,7 +18,7 @@ The baseline-first workflow is mandatory:
 
 ## Build
 
-The implementation is not present yet, so the build entry points are placeholders for the planned CMake-based layout:
+The implementation is not present yet, so the build entry points only establish the planned CMake-based layout:
 
 ```bash
 cmake -S . -B build
@@ -27,10 +27,9 @@ cmake --build build
 
 ## Run
 
-Runtime entry points will be added with the demo implementation. Expected high-level commands are:
+Runtime entry points will be added with the demo implementation. There is no `demo_sender` executable yet, but the intended high-level commands are:
 
 ```bash
 ./build/demo_sender --help
 ./scripts/collect_platform_baseline.sh
 ```
-
