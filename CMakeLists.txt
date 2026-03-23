@@ -28,6 +28,8 @@ if(BUILD_TESTING)
     tests/iq_generator_test.cpp
     tests/cli_test.cpp
     tests/xdp_tx_test.cpp
+    src/protocol.cpp
+    src/iq_generator.cpp
   )
 
   target_link_libraries(demo_tests PRIVATE sender_options GTest::gtest_main)
