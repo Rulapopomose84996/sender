@@ -10,6 +10,7 @@ temp_root="${repo_root}/tempdata"
 ifname="${DEMO_IFNAME:-lo}"
 backend="${DEMO_XDP_BACKEND:-auto}"
 duration_sec="${DEMO_DURATION_SEC:-1}"
+attach_cleanup=0
 
 case "$duration_sec" in
   ''|*[!0-9]*)
@@ -25,6 +26,9 @@ run_dir="$(mktemp -d "${temp_root}/demo_sender.XXXXXX")"
 log_file="${run_dir}/demo_sender.log"
 
 cleanup() {
+  if [ "$attach_cleanup" -eq 1 ]; then
+    sudo -n ip link set dev "$ifname" xdp off >/dev/null 2>&1 || true
+  fi
   rm -rf "$run_dir"
 }
 trap cleanup EXIT
@@ -37,7 +41,12 @@ if [ ! -x "$binary" ]; then
   cmake --build "$build_dir" --target demo_sender >/dev/null
 fi
 
-"${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname"
+if [ "$backend" = "real" ]; then
+  "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode attach
+  attach_cleanup=1
+else
+  "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname"
+fi
 
 if ! DEMO_XDP_BACKEND="$backend" "$binary" \
   --ifname "$ifname" \

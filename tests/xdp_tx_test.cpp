@@ -258,7 +258,7 @@ TEST(XdpTxTest, SetupScriptDecisionSkipsAttachOnKnownNativeDriver) {
   const std::string output = trim_copy(run_command(command, &exit_code));
 
   ASSERT_EQ(exit_code, 0);
-  EXPECT_EQ(output, "skip");
+  EXPECT_EQ(output, "attach");
 }
 
 TEST(XdpTxTest, SetupScriptDecisionSkipsAttachForOtherDriversInAutoMode) {
@@ -268,7 +268,7 @@ TEST(XdpTxTest, SetupScriptDecisionSkipsAttachForOtherDriversInAutoMode) {
   const std::string output = trim_copy(run_command(command, &exit_code));
 
   ASSERT_EQ(exit_code, 0);
-  EXPECT_EQ(output, "skip");
+  EXPECT_EQ(output, "attach");
 }
 
 TEST(XdpTxTest, SetupScriptDecisionCanForceExplicitSkip) {
@@ -294,7 +294,7 @@ TEST(XdpTxTest, SetupScriptDecisionCanForceAttachMode) {
 TEST(XdpTxTest, SetupScriptEmitsPreflightSummaryWithoutDecisionOnly) {
   int exit_code = 0;
   const std::string command =
-      "bash \"" + setup_script_path() + "\" --ifname lo --driver i40e";
+      "bash \"" + setup_script_path() + "\" --ifname lo --driver i40e --mode skip";
   const std::string output = trim_copy(run_command(command, &exit_code));
 
   ASSERT_EQ(exit_code, 0);

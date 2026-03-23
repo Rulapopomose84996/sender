@@ -180,6 +180,9 @@ detect_driver() {
 
 known_attach_driver() {
   case "$1" in
+    i40e)
+      return 0
+      ;;
     ice)
       return 0
       ;;
@@ -219,11 +222,11 @@ decide_attach_path() {
 
   local driver
   driver=$(detect_driver || true)
-  case "$driver" in
-    *)
-      printf 'skip\n'
-      ;;
-  esac
+  if known_attach_driver "$driver"; then
+    printf 'attach\n'
+  else
+    printf 'skip\n'
+  fi
 }
 
 attach_object_path() {

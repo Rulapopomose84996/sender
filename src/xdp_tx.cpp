@@ -346,13 +346,14 @@ class AfXdpTxBackend final : public IXdpTxBackend {
       std::memcpy(frame_data, packet.data(), packet.size());
     }
 
+    const bool was_empty = (tx_prod == tx_cons);
     const std::uint32_t slot = tx_prod & tx_ring_.mask;
     tx_ring_.desc[slot].addr = packet_addr;
     tx_ring_.desc[slot].len = static_cast<std::uint32_t>(packet.size());
     tx_ring_.desc[slot].options = 0u;
     store_atomic(tx_ring_.producer, tx_prod + 1u);
 
-    maybe_wakeup_driver();
+    maybe_wakeup_driver(was_empty);
     return XdpTxSubmitOutcome::kSubmitted;
   }
 
@@ -417,9 +418,9 @@ class AfXdpTxBackend final : public IXdpTxBackend {
     return true;
   }
 
-  void maybe_wakeup_driver() {
+  void maybe_wakeup_driver(bool force) {
     const bool need_wakeup = (load_atomic(tx_ring_.flags) & XDP_RING_NEED_WAKEUP) != 0u;
-    if (!need_wakeup) {
+    if (!force && !need_wakeup) {
       return;
     }
 

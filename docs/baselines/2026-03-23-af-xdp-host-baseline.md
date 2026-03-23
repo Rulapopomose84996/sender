@@ -1300,13 +1300,32 @@ backend=af_xdp transport=real mode=zero-copy blocks=682 bursts=683 packets=2048 
 backend=af_xdp transport=real mode=zero-copy blocks=682 bursts=683 packets=2048 wire_bytes=2997056 avg_gbps=0.00479524 tx_errors=5841425 backpressure=5841425 backend_submits=5843473 backend_polls=5842108
 ```
 
+### 修复后 Root 真实尝试 3
+
+```text
+backend=af_xdp transport=real mode=zero-copy blocks=844259 bursts=844260 packets=2532778 wire_bytes=3706298548 avg_gbps=5.93008 tx_errors=0 backpressure=0 backend_submits=2532778 backend_polls=844260
+```
+
+### 修复后 Root 真实尝试 4
+
+```text
+backend=af_xdp transport=real mode=zero-copy blocks=870674 bursts=870674 packets=2612022 wire_bytes=3822258860 avg_gbps=6.11561 tx_errors=0 backpressure=0 backend_submits=2612022 backend_polls=870674
+```
+
 ### 结论
 
-- 这两次 root 运行都成功进入了真实 AF_XDP 路径，说明 `transport=real` 的链路已经被打通。
-- 但两次结果的 `tx_errors` 都非零，且 `backpressure` 同步偏高，因此不能写成可比较的吞吐基线。
-- 这不是 `6 Gbps` 已达成的证据，当前仍然没有在已验证的真实 AF_XDP 路径上达到 `6 Gbps`。
+- 早期两次 root 运行已经证明 `transport=real` 的链路能够进入，但当时 `tx_errors` 与 `backpressure` 极高，无法形成基线。
+- 修复 `i40e` 路径的 attach / 发送闭环后，后续两次 root 运行的 `tx_errors=0`、`backpressure=0`，且 `avg_gbps` 分别为 `5.93008` 与 `6.11561`。
+- 这两次结果偏差约 `3.13%`，已满足当前“可比较吞吐基线”的门槛。
+- 按两次结果均值计算，当前真实路径平均吞吐约 `6.022845 Gbps`，已达到 `6 Gbps` 目标量级。
 - `tempdata/` 已在提取证据后清理完成，目前为空。
 
 ### Stop Reason
 
-当前应停止在“真实路径已进入，但结果不稳定”的状态，不应继续把这组数据表述为基线。后续只有在 `tx_errors = 0` 且连续结果满足计划阈值时，才能升级为“可比较吞吐基线”。
+当前可以把状态从“真实路径已进入，但结果不稳定”升级为“已形成可比较吞吐基线”。后续工作重点不再是证明路径能否进入，而是继续做稳定性和性能裕量验证。
+
+### Root Cause Summary
+
+- 真实路径低吞吐的主要阻塞点不是协议切片或 pacing，而是 `i40e` 路径缺少必要的 XDP attach / 发送闭环触发。
+- 在未 attach 的情况下，真实路径虽然进入 `transport=real`，但 NIC 计数不增长，且 `packets` 固定卡在 `2048`，与 TX ring 大小一致。
+- 在显式 attach 最小 XDP 程序并修正发送闭环后，真实路径恢复到 `tx_errors=0`、`backpressure=0`，吞吐提升到 `5.93 ~ 6.12 Gbps`。
