@@ -1273,3 +1273,40 @@ Interpretation:
 - The sender path remains mockable; the runtime does not yet prove real AF_XDP packet transmission.
 - `6 Gbps` is still an optimization target for the real transmit path, not a verified line-rate result.
 - The loopback preflight path skips attach, so the bounded demo run is intentionally host-safe rather than hardware-validating.
+
+## Task 2 Real-Link Measurement Addendum
+
+本节记录已经获得的真实 AF_XDP 链路证据。这里的结论只描述事实，不把结果抬升为“可比较基线”。
+
+### 受限尝试
+
+- 目标接口：`enp1s0f2np2`
+- 约束：单次运行 `<= 5s`，临时产物统一写入 `tempdata/`，提取证据后清理
+- 非 root 真实尝试结果：
+
+```text
+AF_XDP socket creation failed: Operation not permitted
+```
+
+### Root 真实尝试 1
+
+```text
+backend=af_xdp transport=real mode=zero-copy blocks=682 bursts=683 packets=2048 wire_bytes=2997056 avg_gbps=0.00479523 tx_errors=5811036 backpressure=5811036 backend_submits=5813084 backend_polls=5811719
+```
+
+### Root 真实尝试 2
+
+```text
+backend=af_xdp transport=real mode=zero-copy blocks=682 bursts=683 packets=2048 wire_bytes=2997056 avg_gbps=0.00479524 tx_errors=5841425 backpressure=5841425 backend_submits=5843473 backend_polls=5842108
+```
+
+### 结论
+
+- 这两次 root 运行都成功进入了真实 AF_XDP 路径，说明 `transport=real` 的链路已经被打通。
+- 但两次结果的 `tx_errors` 都非零，且 `backpressure` 同步偏高，因此不能写成可比较的吞吐基线。
+- 这不是 `6 Gbps` 已达成的证据，当前仍然没有在已验证的真实 AF_XDP 路径上达到 `6 Gbps`。
+- `tempdata/` 已在提取证据后清理完成，目前为空。
+
+### Stop Reason
+
+当前应停止在“真实路径已进入，但结果不稳定”的状态，不应继续把这组数据表述为基线。后续只有在 `tx_errors = 0` 且连续结果满足计划阈值时，才能升级为“可比较吞吐基线”。
