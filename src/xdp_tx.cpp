@@ -142,6 +142,7 @@ class AfXdpTxBackend final : public IXdpTxBackend {
 
     const std::size_t umem_bytes =
         config.umem_frame_size_bytes * config.umem_frame_count;
+    umem_bytes_ = static_cast<std::uint64_t>(umem_bytes);
     if (posix_memalign(&umem_, page_size(), umem_bytes) != 0) {
       close();
       return "failed to allocate UMEM";
@@ -308,6 +309,7 @@ class AfXdpTxBackend final : public IXdpTxBackend {
     completion_ring_ = {};
     tx_ring_ = {};
     free_frames_.clear();
+    umem_bytes_ = 0u;
 
     if (socket_fd_ >= 0) {
       ::close(socket_fd_);
@@ -364,8 +366,11 @@ class AfXdpTxBackend final : public IXdpTxBackend {
     std::uint32_t comp_cons = load_atomic(completion_ring_.consumer);
     while (comp_cons != comp_prod) {
       const std::uint64_t packet_addr = completion_ring_.desc[comp_cons & completion_ring_.mask];
-      if (packet_addr >= config_.umem_headroom_bytes) {
-        free_frames_.push_back(packet_addr - config_.umem_headroom_bytes);
+      std::uint64_t frame_base = 0u;
+      if (is_valid_completion_addr(packet_addr, &frame_base)) {
+        free_frames_.push_back(frame_base);
+      } else {
+        ++invalid_completion_count_;
       }
       ++comp_cons;
     }
@@ -394,6 +399,24 @@ class AfXdpTxBackend final : public IXdpTxBackend {
     return config_.umem_frame_size_bytes - config_.umem_headroom_bytes;
   }
 
+  bool is_valid_completion_addr(std::uint64_t packet_addr,
+                                std::uint64_t* frame_base) const noexcept {
+    if (packet_addr < config_.umem_headroom_bytes || umem_bytes_ == 0u) {
+      return false;
+    }
+
+    const std::uint64_t base_addr = packet_addr - config_.umem_headroom_bytes;
+    if (base_addr >= umem_bytes_) {
+      return false;
+    }
+    if ((base_addr % config_.umem_frame_size_bytes) != 0u) {
+      return false;
+    }
+
+    *frame_base = base_addr;
+    return true;
+  }
+
   void maybe_wakeup_driver() {
     const bool need_wakeup = (load_atomic(tx_ring_.flags) & XDP_RING_NEED_WAKEUP) != 0u;
     if (!need_wakeup) {
@@ -409,6 +432,7 @@ class AfXdpTxBackend final : public IXdpTxBackend {
   bool closed_ = true;
   int socket_fd_ = -1;
   void* umem_ = nullptr;
+  std::uint64_t umem_bytes_ = 0;
   RingView<std::uint64_t> fill_ring_{};
   RingView<std::uint64_t> completion_ring_{};
   RingView<xdp_desc> tx_ring_{};
@@ -419,6 +443,7 @@ class AfXdpTxBackend final : public IXdpTxBackend {
   std::uint64_t submit_count_ = 0;
   std::uint64_t poll_count_ = 0;
   std::uint64_t wakeup_failures_ = 0;
+  std::uint64_t invalid_completion_count_ = 0;
 };
 
 }  // namespace

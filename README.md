@@ -47,8 +47,10 @@ Runtime entry points are available through `scripts/run_demo.sh`:
 
 Current limitations:
 
-- The runtime prints that it is using a mockable XDP backend, and no real packet transmission is recorded yet.
+- The runtime prints a startup line with `backend=`, `preference=`, and `transport=`, then a summary line with `mode=`, `blocks=`, `bursts=`, `packets=`, `wire_bytes=`, `avg_gbps=`, `tx_errors=`, `backpressure=`, `backend_submits=`, and `backend_polls=`.
 - The current single-port throughput evidence is documented in the baseline as a mock-backend functional-stage result, not a measured AF_XDP hardware result.
 - `6 Gbps` is the later optimization target on the real transmit path and has not yet been validated on hardware.
+
+中文摘要：当前 runtime 仍以 mock 后端证据为主，`backend=` / `preference=` / `transport=` 只是运行状态描述，不代表真实 AF_XDP 硬件收发已经被证明。
 
 See [`docs/runtime.md`](docs/runtime.md) and [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md) for the verification record.

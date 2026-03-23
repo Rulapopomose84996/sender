@@ -1249,12 +1249,12 @@ bash -n scripts/run_demo.sh
 
 ### Runtime evidence
 
+The runtime reports a startup line with `backend=`, `preference=`, and `transport=`, then a summary line with `mode=`, `blocks=`, `bursts=`, `packets=`, `wire_bytes=`, `avg_gbps=`, `tx_errors=`, `backpressure=`, `backend_submits=`, and `backend_polls=`.
+
 The bounded runtime invocation reported:
 
 ```text
-demo_sender: using mockable XDP backend; no real packet transmission yet
-demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10537 tx_errors=0 backend_submits=692373 backend_polls=230791
-demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10498 tx_errors=0 backend_submits=692373 backend_polls=230791
+demo_sender: summary backend=mock transport=mock mode=zero-copy blocks=208216 bursts=208217 packets=624649 wire_bytes=914069778 avg_gbps=7.31188 tx_errors=0 backpressure=0 backend_submits=624649 backend_polls=208217
 ```
 
 Interpretation:
@@ -1262,6 +1262,8 @@ Interpretation:
 - This is a functional-stage single-port baseline, not a real AF_XDP transmit measurement.
 - The current mock-backend run exceeded the later `6 Gbps` optimization target, but that does not satisfy the hardware target.
 - Real AF_XDP transmit evidence is still not captured on this host.
+
+中文摘要：这份证据仍是 mock 后端的功能性运行，`backend=` / `preference=` / `transport=` 只是状态字段，不等于已验证真实 AF_XDP 硬件收发。
 
 ### Current limitations
 

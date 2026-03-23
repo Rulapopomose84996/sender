@@ -37,6 +37,8 @@ The canonical demo entry point is `scripts/run_demo.sh`:
 
 The script uses a single sender invocation with sample MAC/IP/port values, one block per burst, and a 10 Gbps target pacing hint. It writes temporary measurement output under `tempdata/`, extracts the final summary, and then deletes the temporary files.
 
+The runtime startup line reports `backend=`, `preference=`, and `transport=`. The summary line reports `mode=`, `blocks=`, `bursts=`, `packets=`, `wire_bytes=`, `avg_gbps=`, `tx_errors=`, `backpressure=`, `backend_submits=`, and `backend_polls=`.
+
 For real-hardware attempts, set `DEMO_XDP_BACKEND=real` and point `DEMO_IFNAME` at the validated interface. For development safety, `DEMO_XDP_BACKEND=auto` keeps the mock fallback enabled when the real AF_XDP open path cannot be proven.
 
 ## Notes
@@ -55,3 +57,5 @@ For real-hardware attempts, set `DEMO_XDP_BACKEND=real` and point `DEMO_IFNAME` 
 - The current `6 Gbps` target is a later optimization goal, not a verified hardware result.
 - The loopback preflight path can skip attach, and the demo warns when running without root privileges.
 - 临时测量文件放在 `tempdata/` 下，提取证据后会自动清理。
+
+中文摘要：当前 runtime 先给出 `backend=` / `preference=` / `transport=` 的运行状态，再给出汇总字段；现有证据仍不足以证明真实 AF_XDP 硬件收发。
