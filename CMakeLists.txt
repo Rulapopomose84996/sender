@@ -31,6 +31,7 @@ if(BUILD_TESTING)
     src/protocol.cpp
     src/iq_generator.cpp
     src/packet_builder.cpp
+    src/stats.cpp
     src/cli.cpp
   )
 

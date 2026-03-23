@@ -1,7 +1,9 @@
 #include <gtest/gtest.h>
 #include <stdexcept>
 
+#include "demo/cli.h"
 #include "demo/protocol.h"
+#include "demo/stats.h"
 
 TEST(ProtocolTest, BlockSizeMustBeMultipleOfFour) {
   EXPECT_TRUE(demo::is_block_size_multiple_of_four(4096u));
@@ -48,4 +50,22 @@ TEST(ProtocolTest, FirstAndLastFragmentFlagsAreSetCorrectly) {
 
 TEST(ProtocolTest, FragmentFlagsRejectOutOfRangeFragmentIndex) {
   EXPECT_THROW(static_cast<void>(demo::fragment_flags(3u, 3u)), std::out_of_range);
+}
+
+TEST(ProtocolTest, BestEffortModeProducesNoSleepTarget) {
+  const demo::RuntimeOptions options{};
+  const demo::BurstAccounting burst{};
+
+  EXPECT_TRUE(demo::is_best_effort_mode(options));
+  EXPECT_EQ(demo::target_interval_for_burst(options, burst), std::chrono::nanoseconds{0});
+}
+
+TEST(ProtocolTest, TargetPpsBurstIntervalCalculation) {
+  demo::RuntimeOptions options{};
+  options.target_pps = 1'000'000ull;
+
+  demo::BurstAccounting burst{};
+  burst.packet_count = 32u;
+
+  EXPECT_EQ(demo::target_interval_for_burst(options, burst), std::chrono::nanoseconds{32'000});
 }

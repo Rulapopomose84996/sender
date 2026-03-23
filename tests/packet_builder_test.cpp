@@ -4,12 +4,17 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <chrono>
 #include <span>
 #include <vector>
 
+#include "demo/cli.h"
 #include "demo/packet_builder.h"
+#include "demo/stats.h"
 
 namespace {
+
+constexpr std::size_t kWireOverheadBytes = 4u + 8u + 12u;
 
 demo::LinkConfig MakeLinkConfig() {
   return demo::LinkConfig{
@@ -48,6 +53,13 @@ std::array<std::byte, demo::kIpv4HeaderSizeBytes> ExtractIpv4Header(
               header.size(),
               header.begin());
   return header;
+}
+
+demo::SerializedPacket MakePacket(std::uint16_t frag_payload_bytes,
+                                  std::span<const std::byte> payload) {
+  return demo::build_packet(MakeLinkConfig(),
+                            MakeDemoHeader(1u, frag_payload_bytes),
+                            payload);
 }
 
 }  // namespace
@@ -153,4 +165,40 @@ TEST(PacketBuilderTest, KnownFragmentMatchesGoldenBytes) {
       std::byte{0xbe}, std::byte{0xef}};
 
   EXPECT_EQ(packet.bytes, expected);
+}
+
+TEST(PacketBuilderTest, TargetGbpsBurstIntervalUsesActualBurstWireBytes) {
+  std::vector<std::byte> full_payload(1440u, std::byte{0xa5});
+  std::vector<std::byte> tail_payload(320u, std::byte{0x5a});
+
+  const auto full_packet = MakePacket(1440u, full_payload);
+  const auto tail_packet = MakePacket(320u, tail_payload);
+
+  demo::BurstAccounting burst{};
+  burst.observe_wire_bytes(full_packet.bytes.size() + kWireOverheadBytes);
+  burst.observe_wire_bytes(tail_packet.bytes.size() + kWireOverheadBytes);
+
+  demo::RuntimeOptions options{};
+  options.target_gbps = 8.0;
+
+  EXPECT_EQ(burst.packet_count, 2u);
+  EXPECT_EQ(burst.wire_bytes, 1956u);
+  EXPECT_EQ(demo::target_interval_for_burst(options, burst), std::chrono::nanoseconds{1956});
+}
+
+TEST(PacketBuilderTest, MixedFullAndTailFragmentBurstAccounting) {
+  std::vector<std::byte> full_payload(1440u, std::byte{0xa5});
+  std::vector<std::byte> tail_payload(320u, std::byte{0x5a});
+
+  demo::BurstAccounting burst{};
+  for (std::size_t i = 0; i < 31u; ++i) {
+    const auto packet = MakePacket(1440u, full_payload);
+    burst.observe_wire_bytes(packet.bytes.size() + kWireOverheadBytes);
+  }
+
+  const auto tail_packet = MakePacket(320u, tail_payload);
+  burst.observe_wire_bytes(tail_packet.bytes.size() + kWireOverheadBytes);
+
+  EXPECT_EQ(burst.packet_count, 32u);
+  EXPECT_EQ(burst.wire_bytes, 48'096u);
 }
