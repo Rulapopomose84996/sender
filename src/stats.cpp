@@ -18,6 +18,11 @@ namespace {
     return std::chrono::nanoseconds{0};
   }
 
+  const auto max_nanoseconds = std::chrono::nanoseconds::max();
+  if (interval_ns >= static_cast<long double>(max_nanoseconds.count())) {
+    return max_nanoseconds;
+  }
+
   const auto rounded = static_cast<std::chrono::nanoseconds::rep>(
       std::ceil(interval_ns));
   return std::chrono::nanoseconds{rounded};

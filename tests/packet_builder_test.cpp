@@ -181,9 +181,18 @@ TEST(PacketBuilderTest, TargetGbpsBurstIntervalUsesActualBurstWireBytes) {
   demo::RuntimeOptions options{};
   options.target_gbps = 8.0;
 
+  const auto expected_full_wire_bytes =
+      demo::kFragmentWireBytesOverhead + full_payload.size();
+  const auto expected_tail_wire_bytes =
+      demo::kFragmentWireBytesOverhead + tail_payload.size();
+  const auto expected_wire_bytes =
+      expected_full_wire_bytes + expected_tail_wire_bytes;
+
   EXPECT_EQ(burst.packet_count, 2u);
-  EXPECT_EQ(burst.wire_bytes, 1956u);
-  EXPECT_EQ(demo::target_interval_for_burst(options, burst), std::chrono::nanoseconds{1956});
+  EXPECT_EQ(burst.wire_bytes, expected_wire_bytes);
+  EXPECT_EQ(demo::target_interval_for_burst(options, burst),
+            std::chrono::nanoseconds{
+                static_cast<std::chrono::nanoseconds::rep>(expected_wire_bytes)});
 }
 
 TEST(PacketBuilderTest, MixedFullAndTailFragmentBurstAccounting) {
@@ -199,6 +208,13 @@ TEST(PacketBuilderTest, MixedFullAndTailFragmentBurstAccounting) {
   const auto tail_packet = MakePacket(320u, tail_payload);
   burst.observe_wire_bytes(tail_packet.bytes.size() + kWireOverheadBytes);
 
+  const auto expected_full_wire_bytes =
+      demo::kFragmentWireBytesOverhead + full_payload.size();
+  const auto expected_tail_wire_bytes =
+      demo::kFragmentWireBytesOverhead + tail_payload.size();
+  const auto expected_wire_bytes =
+      31u * expected_full_wire_bytes + expected_tail_wire_bytes;
+
   EXPECT_EQ(burst.packet_count, 32u);
-  EXPECT_EQ(burst.wire_bytes, 48'096u);
+  EXPECT_EQ(burst.wire_bytes, expected_wire_bytes);
 }

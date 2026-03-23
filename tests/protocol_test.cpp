@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 #include <stdexcept>
+#include <limits>
 
 #include "demo/cli.h"
 #include "demo/protocol.h"
@@ -68,4 +69,44 @@ TEST(ProtocolTest, TargetPpsBurstIntervalCalculation) {
   burst.packet_count = 32u;
 
   EXPECT_EQ(demo::target_interval_for_burst(options, burst), std::chrono::nanoseconds{32'000});
+}
+
+TEST(ProtocolTest, BurstAccountingObserveFragmentPayloadBytes) {
+  demo::BurstAccounting burst{};
+
+  burst.observe_fragment_payload_bytes(4u);
+
+  EXPECT_EQ(burst.packet_count, 1u);
+  EXPECT_EQ(burst.wire_bytes, demo::kFragmentWireBytesOverhead + 4u);
+}
+
+TEST(ProtocolTest, StatsCollectorAccumulatesBurstAndTxErrors) {
+  demo::BurstAccounting first_burst{};
+  first_burst.observe_fragment_payload_bytes(1440u);
+  first_burst.observe_fragment_payload_bytes(320u);
+
+  demo::BurstAccounting second_burst{};
+  second_burst.observe_fragment_payload_bytes(4u);
+
+  demo::StatsCollector stats{};
+  stats.record_burst(first_burst);
+  stats.record_tx_error();
+  stats.record_burst(second_burst);
+
+  EXPECT_EQ(stats.burst_count(), 2u);
+  EXPECT_EQ(stats.packet_count(), 3u);
+  EXPECT_EQ(stats.wire_bytes(), first_burst.wire_bytes + second_burst.wire_bytes);
+  EXPECT_EQ(stats.tx_errors(), 1u);
+}
+
+TEST(ProtocolTest, TargetGbpsBurstIntervalClampsToNanosecondsMax) {
+  demo::RuntimeOptions options{};
+  options.target_gbps = std::numeric_limits<double>::min();
+
+  demo::BurstAccounting burst{};
+  burst.packet_count = 1u;
+  burst.wire_bytes = std::numeric_limits<std::uint64_t>::max();
+
+  EXPECT_EQ(demo::target_interval_for_burst(options, burst),
+            std::chrono::nanoseconds::max());
 }
