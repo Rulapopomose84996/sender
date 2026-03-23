@@ -184,52 +184,52 @@ CONFIG_BPF_KPROBE_OVERRIDE=y
 
 ```text
 1: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 qdisc noqueue state UNKNOWN mode DEFAULT group default qlen 1000
-    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00 promiscuity 0  allmulti 0 minmtu 0 maxmtu 0 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536 
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00 promiscuity 0  allmulti 0 minmtu 0 maxmtu 0 addrgenmode eui64 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 524280 tso_max_segs 65535 gro_max_size 65536
 2: enp2s0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN mode DEFAULT group default qlen 1000
-    link/ether a4:bb:6d:b1:bd:e7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9194 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 64000 gso_max_segs 64 tso_max_size 64000 tso_max_segs 64 gro_max_size 65536 parentbus pci parentdev 0000:02:00.0 
+    link/ether a4:bb:6d:b1:bd:e7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9194 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 64000 gso_max_segs 64 tso_max_size 64000 tso_max_segs 64 gro_max_size 65536 parentbus pci parentdev 0000:02:00.0
 3: enp1s0f0np0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:dc brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p0 portid 9c4782e136dc switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.0 
+    link/ether 9c:47:82:e1:36:dc brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p0 portid 9c4782e136dc switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.0
 4: enp1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:dd brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p1 portid 9c4782e136dd switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.1 
+    link/ether 9c:47:82:e1:36:dd brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p1 portid 9c4782e136dd switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.1
 5: enp1s0f2np2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:de brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p2 portid 9c4782e136de switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.2 
+    link/ether 9c:47:82:e1:36:de brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p2 portid 9c4782e136de switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.2
 6: enp1s0f3np3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:df brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p3 portid 9c4782e136df switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.3 
+    link/ether 9c:47:82:e1:36:df brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p3 portid 9c4782e136df switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.3
 7: enx026c534f323a: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN mode DEFAULT group default qlen 1000
-    link/ether 02:6c:53:4f:32:3a brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 0 maxmtu 65535 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 parentbus usb parentdev 1-5:1.0 
+    link/ether 02:6c:53:4f:32:3a brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 0 maxmtu 65535 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 parentbus usb parentdev 1-5:1.0
 8: Meta: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 9000 qdisc fq_codel state UNKNOWN mode DEFAULT group default qlen 500
-    link/none  promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
-    tun type tun pi off vnet_hdr off persist off addrgenmode random numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 
+    link/none  promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535
+    tun type tun pi off vnet_hdr off persist off addrgenmode random numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536
 ```
 
 ### ip -br addr
 
 ```text
-lo               UNKNOWN        127.0.0.1/8 ::1/128 
-enp2s0           DOWN           
-enp1s0f0np0      DOWN           
-enp1s0f1np1      DOWN           
-enp1s0f2np2      UP             
-enp1s0f3np3      UP             
-enx026c534f323a  UNKNOWN        192.168.42.135/24 fe80::b402:91d5:96b4:b126/64 
-Meta             UNKNOWN        198.18.0.1/30 fe80::a1e9:63f6:8a64:74ee/64 
+lo               UNKNOWN        127.0.0.1/8 ::1/128
+enp2s0           DOWN
+enp1s0f0np0      DOWN
+enp1s0f1np1      DOWN
+enp1s0f2np2      UP
+enp1s0f3np3      UP
+enx026c534f323a  UNKNOWN        192.168.42.135/24 fe80::b402:91d5:96b4:b126/64
+Meta             UNKNOWN        198.18.0.1/30 fe80::a1e9:63f6:8a64:74ee/64
 ```
 
 ### ip route show
 
 ```text
-default via 192.168.42.129 dev enx026c534f323a proto dhcp src 192.168.42.135 metric 20102 
-192.168.42.0/24 dev enx026c534f323a proto kernel scope link src 192.168.42.135 metric 102 
-198.18.0.0/30 dev Meta proto kernel scope link src 198.18.0.1 
+default via 192.168.42.129 dev enx026c534f323a proto dhcp src 192.168.42.135 metric 20102
+192.168.42.0/24 dev enx026c534f323a proto kernel scope link src 192.168.42.135 metric 102
+198.18.0.0/30 dev Meta proto kernel scope link src 198.18.0.1
 ```
 
 ### bridge link
 
 ```text
-3: enp1s0f0np0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 hwmode VEPA 
-4: enp1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 hwmode VEPA 
-5: enp1s0f2np2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 hwmode VEPA 
-6: enp1s0f3np3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 hwmode VEPA 
+3: enp1s0f0np0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 hwmode VEPA
+4: enp1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 hwmode VEPA
+5: enp1s0f2np2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 hwmode VEPA
+6: enp1s0f3np3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 hwmode VEPA
 ```
 
 
@@ -240,94 +240,25 @@ default via 192.168.42.129 dev enx026c534f323a proto dhcp src 192.168.42.135 met
 ```text
 interface: enp2s0
 2: enp2s0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN mode DEFAULT group default qlen 1000
-    link/ether a4:bb:6d:b1:bd:e7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9194 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 64000 gso_max_segs 64 tso_max_size 64000 tso_max_segs 64 gro_max_size 65536 parentbus pci parentdev 0000:02:00.0 
+    link/ether a4:bb:6d:b1:bd:e7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9194 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 64000 gso_max_segs 64 tso_max_size 64000 tso_max_segs 64 gro_max_size 65536 parentbus pci parentdev 0000:02:00.0
 
 ---
 2: enp2s0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc fq_codel state DOWN group default qlen 1000
-    link/ether a4:bb:6d:b1:bd:e7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9194 numtxqueues 1 numrxqueues 1 gso_max_size 64000 gso_max_segs 64 tso_max_size 64000 tso_max_segs 64 gro_max_size 65536 parentbus pci parentdev 0000:02:00.0 
+    link/ether a4:bb:6d:b1:bd:e7 brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9194 numtxqueues 1 numrxqueues 1 gso_max_size 64000 gso_max_segs 64 tso_max_size 64000 tso_max_segs 64 gro_max_size 65536 parentbus pci parentdev 0000:02:00.0
 
 ---
 driver: r8169
 version: 6.17.0-19-generic
 firmware-version: rtl8168h-2_0.0.2 02/26/15
-expansion-rom-version: 
+expansion-rom-version:
 bus-info: 0000:02:00.0
 supports-statistics: yes
 supports-test: no
 supports-eeprom-access: no
 supports-register-dump: yes
 supports-priv-flags: no
-
-## Task 11 Verification Addendum
-
-### Verified build requirements
-
-The sender build was verified on this host with:
-
-- `cmake 3.28.3`
-- `gcc/g++ 13.3.0`
-- `clang/clang++ 18.1.3`
-- `ninja 1.11.1`
-- `pkg-config 1.8.1`
-- `libbpf 1.3.0`
-- `/usr/include/linux/if_xdp.h`, `/usr/include/bpf/bpf.h`, and `/usr/include/bpf/libbpf.h`
-
-### Verified commands
-
-```bash
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-bash -n scripts/collect_platform_baseline.sh
-bash -n scripts/setup_af_xdp.sh
-bash -n scripts/run_demo.sh
-./scripts/run_demo.sh
 ```
 
-### Runtime evidence
-
-The bounded runtime invocation reported:
-
-```text
-demo_sender: using mockable XDP backend; no real packet transmission yet
-demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10537 tx_errors=0 backend_submits=692373 backend_polls=230791
-demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10498 tx_errors=0 backend_submits=692373 backend_polls=230791
-```
-
-Interpretation:
-
-- This is a functional-stage single-port baseline, not a real AF_XDP transmit measurement.
-- The current mock-backend run exceeded the later `6 Gbps` optimization target, but that does not satisfy the hardware target.
-- Real AF_XDP transmit evidence is still not captured on this host.
-
-### Current limitations
-
-- The sender path remains mockable; the runtime does not yet prove real AF_XDP packet transmission.
-- `6 Gbps` is still an optimization target for the real transmit path, not a verified line-rate result.
-- The loopback preflight path skips attach, so the bounded demo run is intentionally host-safe rather than hardware-validating.
-
----
-netlink error: Operation not permitted
-Settings for enp2s0:
-	Supported ports: [ TP	 MII ]
-	Supported link modes:   10baseT/Half 10baseT/Full
-	                        100baseT/Half 100baseT/Full
-	                        1000baseT/Full
-	Supported pause frame use: Symmetric Receive-only
-	Supports auto-negotiation: Yes
-	Supported FEC modes: Not reported
-	Advertised link modes:  10baseT/Half 10baseT/Full
-	                        100baseT/Half 100baseT/Full
-	                        1000baseT/Full
-	Advertised pause frame use: Symmetric Receive-only
-	Advertised auto-negotiation: Yes
-	Advertised FEC modes: Not reported
-	Speed: Unknown!
-	Duplex: Unknown! (255)
-	Auto-negotiation: on
-	master-slave cfg: preferred slave
-	master-slave status: unknown
-	Port: Twisted Pair
 	PHYAD: 0
 	Transceiver: external
 	MDI-X: Unknown
@@ -401,24 +332,24 @@ hsr-dup-offload: off [fixed]
 
 ---
 netlink error: Operation not supported
-```
+
 
 ### Interface enp1s0f0np0
 
 ```text
 interface: enp1s0f0np0
 3: enp1s0f0np0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:dc brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p0 portid 9c4782e136dc switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.0 
+    link/ether 9c:47:82:e1:36:dc brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p0 portid 9c4782e136dc switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.0
 
 ---
 3: enp1s0f0np0: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN group default qlen 1000
-    link/ether 9c:47:82:e1:36:dc brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p0 portid 9c4782e136dc switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.0 
+    link/ether 9c:47:82:e1:36:dc brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p0 portid 9c4782e136dc switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.0
 
 ---
 driver: i40e
 version: 6.17.0-19-generic
 firmware-version: 9.50 0x8000f12d 0.0.0
-expansion-rom-version: 
+expansion-rom-version:
 bus-info: 0000:01:00.0
 supports-statistics: yes
 supports-test: yes
@@ -539,17 +470,17 @@ Combined:	6
 ```text
 interface: enp1s0f1np1
 4: enp1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:dd brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p1 portid 9c4782e136dd switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.1 
+    link/ether 9c:47:82:e1:36:dd brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p1 portid 9c4782e136dd switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.1
 
 ---
 4: enp1s0f1np1: <NO-CARRIER,BROADCAST,MULTICAST,UP> mtu 1500 qdisc mq state DOWN group default qlen 1000
-    link/ether 9c:47:82:e1:36:dd brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p1 portid 9c4782e136dd switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.1 
+    link/ether 9c:47:82:e1:36:dd brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p1 portid 9c4782e136dd switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.1
 
 ---
 driver: i40e
 version: 6.17.0-19-generic
 firmware-version: 9.50 0x8000f12d 0.0.0
-expansion-rom-version: 
+expansion-rom-version:
 bus-info: 0000:01:00.1
 supports-statistics: yes
 supports-test: yes
@@ -670,17 +601,17 @@ Combined:	6
 ```text
 interface: enp1s0f2np2
 5: enp1s0f2np2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:de brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p2 portid 9c4782e136de switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.2 
+    link/ether 9c:47:82:e1:36:de brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p2 portid 9c4782e136de switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.2
 
 ---
 5: enp1s0f2np2: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
-    link/ether 9c:47:82:e1:36:de brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p2 portid 9c4782e136de switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.2 
+    link/ether 9c:47:82:e1:36:de brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p2 portid 9c4782e136de switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.2
 
 ---
 driver: i40e
 version: 6.17.0-19-generic
 firmware-version: 9.50 0x8000f12d 0.0.0
-expansion-rom-version: 
+expansion-rom-version:
 bus-info: 0000:01:00.2
 supports-statistics: yes
 supports-test: yes
@@ -795,17 +726,17 @@ Combined:	6
 ```text
 interface: enp1s0f3np3
 6: enp1s0f3np3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP mode DEFAULT group default qlen 1000
-    link/ether 9c:47:82:e1:36:df brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p3 portid 9c4782e136df switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.3 
+    link/ether 9c:47:82:e1:36:df brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 addrgenmode none numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p3 portid 9c4782e136df switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.3
 
 ---
 6: enp1s0f3np3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc mq state UP group default qlen 1000
-    link/ether 9c:47:82:e1:36:df brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p3 portid 9c4782e136df switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.3 
+    link/ether 9c:47:82:e1:36:df brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 68 maxmtu 9702 numtxqueues 8 numrxqueues 8 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 portname p3 portid 9c4782e136df switchid dc36e1ffff82479c parentbus pci parentdev 0000:01:00.3
 
 ---
 driver: i40e
 version: 6.17.0-19-generic
 firmware-version: 9.50 0x8000f12d 0.0.0
-expansion-rom-version: 
+expansion-rom-version:
 bus-info: 0000:01:00.3
 supports-statistics: yes
 supports-test: yes
@@ -920,21 +851,21 @@ Combined:	6
 ```text
 interface: enx026c534f323a
 7: enx026c534f323a: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN mode DEFAULT group default qlen 1000
-    link/ether 02:6c:53:4f:32:3a brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 0 maxmtu 65535 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 parentbus usb parentdev 1-5:1.0 
+    link/ether 02:6c:53:4f:32:3a brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 0 maxmtu 65535 addrgenmode none numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 parentbus usb parentdev 1-5:1.0
 
 ---
 7: enx026c534f323a: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 qdisc fq_codel state UNKNOWN group default qlen 1000
-    link/ether 02:6c:53:4f:32:3a brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 0 maxmtu 65535 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 parentbus usb parentdev 1-5:1.0 
+    link/ether 02:6c:53:4f:32:3a brd ff:ff:ff:ff:ff:ff promiscuity 0  allmulti 0 minmtu 0 maxmtu 65535 numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 parentbus usb parentdev 1-5:1.0
     inet 192.168.42.135/24 brd 192.168.42.255 scope global dynamic noprefixroute enx026c534f323a
        valid_lft 3349sec preferred_lft 3349sec
-    inet6 fe80::b402:91d5:96b4:b126/64 scope link noprefixroute 
+    inet6 fe80::b402:91d5:96b4:b126/64 scope link noprefixroute
        valid_lft forever preferred_lft forever
 
 ---
 driver: rndis_host
 version: 6.17.0-19-generic
 firmware-version: RNDIS device
-expansion-rom-version: 
+expansion-rom-version:
 bus-info: usb-0000:00:14.0-5
 supports-statistics: no
 supports-test: no
@@ -1040,23 +971,23 @@ netlink error: Operation not supported
 ```text
 interface: Meta
 8: Meta: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 9000 qdisc fq_codel state UNKNOWN mode DEFAULT group default qlen 500
-    link/none  promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
-    tun type tun pi off vnet_hdr off persist off addrgenmode random numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 
+    link/none  promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535
+    tun type tun pi off vnet_hdr off persist off addrgenmode random numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536
 
 ---
 8: Meta: <POINTOPOINT,MULTICAST,NOARP,UP,LOWER_UP> mtu 9000 qdisc fq_codel state UNKNOWN group default qlen 500
-    link/none  promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535 
-    tun type tun pi off vnet_hdr off persist off numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536 
+    link/none  promiscuity 0  allmulti 0 minmtu 68 maxmtu 65535
+    tun type tun pi off vnet_hdr off persist off numtxqueues 1 numrxqueues 1 gso_max_size 65536 gso_max_segs 65535 tso_max_size 65536 tso_max_segs 65535 gro_max_size 65536
     inet 198.18.0.1/30 brd 198.18.0.3 scope global Meta
        valid_lft forever preferred_lft forever
-    inet6 fe80::a1e9:63f6:8a64:74ee/64 scope link stable-privacy 
+    inet6 fe80::a1e9:63f6:8a64:74ee/64 scope link stable-privacy
        valid_lft forever preferred_lft forever
 
 ---
 driver: tun
 version: 1.6
-firmware-version: 
-expansion-rom-version: 
+firmware-version:
+expansion-rom-version:
 bus-info: tun
 supports-statistics: no
 supports-test: no
@@ -1084,7 +1015,7 @@ Settings for Meta:
 	Transceiver: internal
 	MDI-X: Unknown
         Current message level: 0x00000000 (0)
-                              
+
 	Link detected: yes
 
 ---
@@ -1289,3 +1220,51 @@ Combined:	1
   - `192.0.2.1 dev enp1s0f3np3 lladdr 9c:47:82:e1:36:de DELAY`
 - 清理结果：临时 netns 已删除，接口已恢复到原宿主网络命名空间
 - 结论：当前主机上可用的发送/接收测试链路可明确收敛为 `enp1s0f2np2 <-> enp1s0f3np3`
+
+## Task 11 Verification Addendum
+
+### Verified build requirements
+
+The sender build was verified on this host with:
+
+- `cmake 3.28.3`
+- `gcc/g++ 13.3.0`
+- `clang/clang++ 18.1.3`
+- `ninja 1.11.1`
+- `pkg-config 1.8.1`
+- `libbpf 1.3.0`
+- `/usr/include/linux/if_xdp.h`, `/usr/include/bpf/bpf.h`, and `/usr/include/bpf/libbpf.h`
+
+### Verified commands
+
+```bash
+cmake -S . -B build
+cmake --build build
+ctest --test-dir build --output-on-failure
+bash -n scripts/collect_platform_baseline.sh
+bash -n scripts/setup_af_xdp.sh
+bash -n scripts/run_demo.sh
+./scripts/run_demo.sh
+```
+
+### Runtime evidence
+
+The bounded runtime invocation reported:
+
+```text
+demo_sender: using mockable XDP backend; no real packet transmission yet
+demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10537 tx_errors=0 backend_submits=692373 backend_polls=230791
+demo_sender: summary blocks=230791 bursts=230791 packets=692373 wire_bytes=1013172490 avg_gbps=8.10498 tx_errors=0 backend_submits=692373 backend_polls=230791
+```
+
+Interpretation:
+
+- This is a functional-stage single-port baseline, not a real AF_XDP transmit measurement.
+- The current mock-backend run exceeded the later `6 Gbps` optimization target, but that does not satisfy the hardware target.
+- Real AF_XDP transmit evidence is still not captured on this host.
+
+### Current limitations
+
+- The sender path remains mockable; the runtime does not yet prove real AF_XDP packet transmission.
+- `6 Gbps` is still an optimization target for the real transmit path, not a verified line-rate result.
+- The loopback preflight path skips attach, so the bounded demo run is intentionally host-safe rather than hardware-validating.

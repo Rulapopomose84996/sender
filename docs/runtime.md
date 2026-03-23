@@ -13,19 +13,9 @@ cmake --build build
 
 This produces `build/demo_sender`.
 
-## Verified Commands
+## Verification
 
-These commands were run successfully on the current host:
-
-```bash
-cmake -S . -B build
-cmake --build build
-ctest --test-dir build --output-on-failure
-bash -n scripts/collect_platform_baseline.sh
-bash -n scripts/setup_af_xdp.sh
-bash -n scripts/run_demo.sh
-./scripts/run_demo.sh
-```
+The full verified command list and recorded outputs are kept in [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md). This file keeps only the runtime-specific usage notes and current status.
 
 ## Preflight
 
@@ -47,12 +37,7 @@ The canonical demo entry point is `scripts/run_demo.sh`:
 
 The script uses a single sender invocation with sample MAC/IP/port values, one block per burst, and a 10 Gbps target pacing hint. The current runtime emits summary stats and uses the mockable XDP backend path, so it is safe to run on a development machine without an attached AF_XDP-capable NIC.
 
-Runtime evidence from the bounded invocation:
-
-- The sender printed `using mockable XDP backend; no real packet transmission yet`.
-- The summary reported `blocks=230791`, `packets=692373`, `wire_bytes=1013172490`, `tx_errors=0`, `backend_submits=692373`, and `backend_polls=230791`.
-- The measured functional-stage throughput was `avg_gbps=8.10537` during the run and `avg_gbps=8.10498` at shutdown.
-- This is a mock-backend baseline only. It is not a real AF_XDP transmit measurement.
+Runtime evidence from the bounded invocation is recorded in the baseline document. At this stage the runtime is confirmed functional on the mock backend only; it is not yet a real AF_XDP transmit measurement.
 
 ## Notes
 

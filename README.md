@@ -35,11 +35,7 @@ cmake -S . -B build
 cmake --build build
 ```
 
-Verified with:
-
-```bash
-ctest --test-dir build --output-on-failure
-```
+Verified commands and recorded outputs are kept in [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md).
 
 ## Run
 
@@ -52,7 +48,7 @@ Runtime entry points are available through `scripts/run_demo.sh`:
 Current limitations:
 
 - The runtime prints that it is using a mockable XDP backend, and no real packet transmission is recorded yet.
-- The current single-port throughput evidence is a functional-stage baseline around `8.1 Gbps`, not a measured AF_XDP hardware result.
+- The current single-port throughput evidence is documented in the baseline as a mock-backend functional-stage result, not a measured AF_XDP hardware result.
 - `6 Gbps` is the later optimization target on the real transmit path and has not yet been validated on hardware.
 
 See [`docs/runtime.md`](docs/runtime.md) and [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md) for the verification record.
