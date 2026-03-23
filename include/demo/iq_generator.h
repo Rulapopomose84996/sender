@@ -9,7 +9,11 @@ namespace demo {
 inline constexpr std::size_t kIqSampleBytes = 4;
 
 enum class Pattern : std::uint8_t {
-  kRamp = 0,
+  kZero = 0,
+  kRamp = 1,
+  kCounter = 2,
+  kSine = 3,
+  kRandomLite = 4,
 };
 
 [[nodiscard]] std::vector<std::byte> generate_iq_block(std::size_t block_bytes,

@@ -116,6 +116,23 @@ demo::XdpTxConfig make_tx_config(const demo::RuntimeOptions& options) {
   return config;
 }
 
+demo::Pattern select_iq_pattern(std::string_view pattern_name) {
+  if (pattern_name == "zero") {
+    return demo::Pattern::kZero;
+  }
+  if (pattern_name == "counter") {
+    return demo::Pattern::kCounter;
+  }
+  if (pattern_name == "sine") {
+    return demo::Pattern::kSine;
+  }
+  if (pattern_name == "random-lite") {
+    return demo::Pattern::kRandomLite;
+  }
+
+  throw std::invalid_argument("unsupported IQ pattern");
+}
+
 void sleep_until_deadline(Clock::time_point deadline) {
   constexpr auto kSpinThreshold = std::chrono::microseconds{50};
   while (true) {
@@ -195,6 +212,7 @@ int main(int argc, char** argv) {
 
   auto socket = std::move(open_result.socket);
   const auto fragment_plan = demo::plan_fragments(options.block_bytes);
+  const auto iq_pattern = select_iq_pattern(options.pattern);
   const auto run_start = Clock::now();
   const auto deadline = run_start + std::chrono::seconds{options.duration_sec};
   auto next_stats_time = run_start +
@@ -205,7 +223,7 @@ int main(int argc, char** argv) {
   std::uint64_t current_block_id = 0;
   std::uint32_t current_frag_idx = 0;
   bool active_block = true;
-  const auto current_block = demo::generate_iq_block(options.block_bytes);
+  const auto current_block = demo::generate_iq_block(options.block_bytes, iq_pattern);
 
   while (Clock::now() < deadline) {
     const auto burst_start = Clock::now();

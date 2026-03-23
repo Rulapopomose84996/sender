@@ -193,3 +193,13 @@ TEST(CliTest, DefaultsRequireZeroCopyOn) {
 
   EXPECT_TRUE(options.require_zero_copy);
 }
+
+TEST(CliTest, PreservesAlternateSupportedPatternValues) {
+  auto args = MakeValidArgsWithoutRateTarget();
+  SetOptionValue(args, "--pattern", "random-lite");
+  auto argv = ToArgv(args);
+
+  const auto options = demo::parse_args(static_cast<int>(argv.size()), argv.data());
+
+  EXPECT_EQ(options.pattern, "random-lite");
+}
