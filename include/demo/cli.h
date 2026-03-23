@@ -10,7 +10,7 @@ struct RuntimeOptions {
 };
 
 inline bool validate_runtime_options(const RuntimeOptions& /*options*/) {
-  return true;
+  return false;
 }
 
 }  // namespace demo
