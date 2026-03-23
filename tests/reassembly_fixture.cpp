@@ -15,6 +15,30 @@ constexpr std::size_t kDemoHeaderOffset = demo::kEthernetHeaderSizeBytes +
                                           demo::kUdpHeaderSizeBytes;
 constexpr std::size_t kPayloadOffset = kDemoHeaderOffset + demo::kDemoHeaderSizeBytes;
 
+std::optional<std::uint16_t> expected_fragment_payload_bytes(
+    std::uint32_t block_bytes, std::uint16_t frag_idx, std::uint16_t frag_count) {
+  if (frag_count == 0u || frag_idx >= frag_count) {
+    return std::nullopt;
+  }
+
+  const std::uint32_t non_tail_bytes =
+      static_cast<std::uint32_t>(frag_count - 1u) * demo::kMaximumFragmentPayloadBytes;
+  if (block_bytes < non_tail_bytes) {
+    return std::nullopt;
+  }
+
+  const std::uint32_t tail_bytes = block_bytes - non_tail_bytes;
+  if (tail_bytes == 0u || tail_bytes > demo::kMaximumFragmentPayloadBytes) {
+    return std::nullopt;
+  }
+
+  if (frag_idx + 1u == frag_count) {
+    return static_cast<std::uint16_t>(tail_bytes);
+  }
+
+  return static_cast<std::uint16_t>(demo::kMaximumFragmentPayloadBytes);
+}
+
 std::uint16_t read_u16_le(std::span<const std::byte> bytes, std::size_t offset) {
   return static_cast<std::uint16_t>(
       std::to_integer<std::uint8_t>(bytes[offset])) |
@@ -81,7 +105,11 @@ bool FragmentReassemblyFixture::append_packet(const demo::SerializedPacket& pack
   if (fragment.flags != fragment_flags(fragment.frag_idx, fragment.frag_count)) {
     return false;
   }
-  if (fragment.frag_payload_bytes == 0u) {
+
+  const auto expected_payload_bytes = expected_fragment_payload_bytes(
+      fragment.block_bytes, fragment.frag_idx, fragment.frag_count);
+  if (!expected_payload_bytes.has_value() ||
+      fragment.frag_payload_bytes != *expected_payload_bytes) {
     return false;
   }
 

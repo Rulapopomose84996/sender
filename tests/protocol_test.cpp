@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <limits>
 #include <span>
 #include <stdexcept>
@@ -17,6 +18,11 @@
 namespace {
 
 constexpr std::size_t kReassemblyBlockBytes = 2884u;
+constexpr std::size_t kDemoHeaderOffset = demo::kEthernetHeaderSizeBytes +
+                                          demo::kIpv4HeaderSizeBytes +
+                                          demo::kUdpHeaderSizeBytes;
+constexpr std::size_t kDemoHeaderBlockBytesOffset = kDemoHeaderOffset + 20u;
+constexpr std::size_t kDemoHeaderFragPayloadBytesOffset = kDemoHeaderOffset + 28u;
 
 demo::LinkConfig MakeLinkConfig() {
   return demo::LinkConfig{
@@ -65,6 +71,29 @@ std::vector<demo::SerializedPacket> BuildPacketsForBlock(
   }
 
   return packets;
+}
+
+void WriteU16Le(std::vector<std::byte>& bytes, std::size_t offset, std::uint16_t value) {
+  bytes[offset] = static_cast<std::byte>(value & 0xffu);
+  bytes[offset + 1] = static_cast<std::byte>((value >> 8u) & 0xffu);
+}
+
+void WriteU32Le(std::vector<std::byte>& bytes, std::size_t offset, std::uint32_t value) {
+  bytes[offset] = static_cast<std::byte>(value & 0xffu);
+  bytes[offset + 1] = static_cast<std::byte>((value >> 8u) & 0xffu);
+  bytes[offset + 2] = static_cast<std::byte>((value >> 16u) & 0xffu);
+  bytes[offset + 3] = static_cast<std::byte>((value >> 24u) & 0xffu);
+}
+
+demo::SerializedPacket TamperFragmentSizingAndBlockBytes(
+    const demo::SerializedPacket& packet,
+    std::uint32_t block_bytes,
+    std::uint16_t frag_payload_bytes) {
+  auto tampered = packet;
+  WriteU32Le(tampered.bytes, kDemoHeaderBlockBytesOffset, block_bytes);
+  WriteU16Le(tampered.bytes, kDemoHeaderFragPayloadBytesOffset, frag_payload_bytes);
+  tampered.bytes.resize(kDemoHeaderOffset + demo::kDemoHeaderSizeBytes + frag_payload_bytes);
+  return tampered;
 }
 
 }  // namespace
@@ -211,6 +240,18 @@ TEST(ProtocolTest, DuplicateFragmentIsRejected) {
   ASSERT_FALSE(packets.empty());
   EXPECT_TRUE(reassembler.append_packet(packets.front()));
   EXPECT_FALSE(reassembler.append_packet(packets.front()));
+}
+
+TEST(ProtocolTest, TamperedFragmentSizingAndBlockBytesAreRejected) {
+  const auto block = demo::generate_iq_block(kReassemblyBlockBytes);
+  const auto packets = BuildPacketsForBlock(block);
+  ASSERT_GE(packets.size(), 2u);
+
+  const auto malformed = TamperFragmentSizingAndBlockBytes(
+      packets.front(), static_cast<std::uint32_t>(kReassemblyBlockBytes - 4u), 1436u);
+
+  demo::test_support::FragmentReassemblyFixture reassembler{};
+  EXPECT_FALSE(reassembler.append_packet(malformed));
 }
 
 TEST(ProtocolTest, OutOfOrderArrivalStillReassemblesTheOriginalBlock) {
