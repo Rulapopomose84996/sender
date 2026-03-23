@@ -2,6 +2,7 @@
 
 #include <queue>
 #include <string>
+#include <type_traits>
 
 #include "demo/xdp_tx.h"
 
@@ -172,4 +173,11 @@ TEST(XdpTxTest, ExplicitCloseIsIdempotentAndDestructorDoesNotDoubleClose) {
   }
 
   EXPECT_EQ(backend.close_calls, 1);
+}
+
+TEST(XdpTxTest, SocketIsNotCopyableOrMovable) {
+  static_assert(!std::is_copy_constructible_v<demo::XdpTxSocket>);
+  static_assert(!std::is_copy_assignable_v<demo::XdpTxSocket>);
+  static_assert(!std::is_move_constructible_v<demo::XdpTxSocket>);
+  static_assert(!std::is_move_assignable_v<demo::XdpTxSocket>);
 }

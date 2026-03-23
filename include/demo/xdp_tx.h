@@ -64,6 +64,11 @@ class XdpTxSocket {
   static XdpTxOpenResult open(const XdpTxConfig& config, IXdpTxBackend& backend);
   ~XdpTxSocket();
 
+  XdpTxSocket(const XdpTxSocket&) = delete;
+  XdpTxSocket& operator=(const XdpTxSocket&) = delete;
+  XdpTxSocket(XdpTxSocket&&) = delete;
+  XdpTxSocket& operator=(XdpTxSocket&&) = delete;
+
   void close();
   XdpTxSubmitOutcome submit();
   void poll_completions();
