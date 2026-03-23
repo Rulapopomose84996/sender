@@ -31,6 +31,7 @@ if(BUILD_TESTING)
     src/protocol.cpp
     src/iq_generator.cpp
     src/packet_builder.cpp
+    src/cli.cpp
   )
 
   target_link_libraries(demo_tests PRIVATE sender_options GTest::gtest_main)
