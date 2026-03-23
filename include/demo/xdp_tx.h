@@ -35,6 +35,7 @@ enum class XdpTxSubmitOutcome {
   kSubmitted,
   kTxRingExhausted,
   kNoFreeFrame,
+  kClosed,
 };
 
 struct XdpTxCounters {

@@ -26,6 +26,7 @@ XdpTxOpenResult XdpTxSocket::open(const XdpTxConfig& config, IXdpTxBackend& back
   }
 
   if (config.require_zero_copy && mode != XdpTxMode::kZeroCopy) {
+    backend.close();
     return {.socket = nullptr, .error = unsupported_mode_error()};
   }
 
@@ -47,6 +48,10 @@ void XdpTxSocket::close() {
 }
 
 XdpTxSubmitOutcome XdpTxSocket::submit() {
+  if (closed_ || backend_ == nullptr) {
+    return XdpTxSubmitOutcome::kClosed;
+  }
+
   const auto outcome = backend_->submit();
   if (outcome == XdpTxSubmitOutcome::kTxRingExhausted ||
       outcome == XdpTxSubmitOutcome::kNoFreeFrame) {
@@ -57,6 +62,10 @@ XdpTxSubmitOutcome XdpTxSocket::submit() {
 }
 
 void XdpTxSocket::poll_completions() {
+  if (closed_ || backend_ == nullptr) {
+    return;
+  }
+
   backend_->poll_completions();
 }
 

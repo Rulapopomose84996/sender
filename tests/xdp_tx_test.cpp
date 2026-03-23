@@ -60,6 +60,7 @@ TEST(XdpTxTest, RejectsUnsupportedZeroCopyModeWithReadableError) {
 
   EXPECT_FALSE(result.socket);
   EXPECT_NE(result.error.find("zero-copy"), std::string::npos);
+  EXPECT_EQ(backend.close_calls, 1);
 }
 
 TEST(XdpTxTest, PropagatesBadInterfaceError) {
@@ -127,6 +128,21 @@ TEST(XdpTxTest, DistinctSubmitOutcomesAreObservable) {
   EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kTxRingExhausted);
   EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kNoFreeFrame);
   EXPECT_EQ(result.socket->counters().tx_backpressure, 2u);
+}
+
+TEST(XdpTxTest, SubmitAndPollAreSafeAfterClose) {
+  FakeXdpTxBackend backend;
+
+  demo::XdpTxConfig config{};
+  auto result = demo::XdpTxSocket::open(config, backend);
+  ASSERT_TRUE(result.socket);
+
+  result.socket->close();
+
+  EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kClosed);
+  result.socket->poll_completions();
+  EXPECT_EQ(backend.poll_calls, 0);
+  EXPECT_EQ(backend.close_calls, 1);
 }
 
 TEST(XdpTxTest, CloseIsCalledExactlyOnceOnDestruction) {
