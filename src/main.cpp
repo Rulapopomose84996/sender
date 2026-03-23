@@ -9,7 +9,9 @@
 #include <csignal>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <iostream>
 #include <limits>
 #include <span>
@@ -27,6 +29,42 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 
+enum class BackendPreference {
+  kAuto,
+  kReal,
+  kMock,
+};
+
+BackendPreference read_backend_preference() {
+  const char* value = std::getenv("DEMO_XDP_BACKEND");
+  if (value == nullptr || std::strcmp(value, "auto") == 0) {
+    return BackendPreference::kAuto;
+  }
+  if (std::strcmp(value, "real") == 0) {
+    return BackendPreference::kReal;
+  }
+  if (std::strcmp(value, "mock") == 0) {
+    return BackendPreference::kMock;
+  }
+
+  std::cerr << "demo_sender: warning: unrecognized DEMO_XDP_BACKEND='" << value
+            << "', defaulting to auto\n";
+  return BackendPreference::kAuto;
+}
+
+std::string_view backend_preference_name(BackendPreference preference) {
+  switch (preference) {
+    case BackendPreference::kAuto:
+      return "auto";
+    case BackendPreference::kReal:
+      return "real";
+    case BackendPreference::kMock:
+      return "mock";
+  }
+
+  return "auto";
+}
+
 class MockXdpTxBackend final : public demo::IXdpTxBackend {
  public:
   std::string open(const demo::XdpTxConfig& config, demo::XdpTxMode* mode) override {
@@ -41,17 +79,17 @@ class MockXdpTxBackend final : public demo::IXdpTxBackend {
 
   void close() override { close_count_ += 1; }
 
-  demo::XdpTxSubmitOutcome submit() override {
+  demo::XdpTxSubmitOutcome submit(std::span<const std::byte>) override {
     submit_count_ += 1;
     return demo::XdpTxSubmitOutcome::kSubmitted;
   }
 
   void poll_completions() override { poll_count_ += 1; }
 
-  std::uint64_t submit_count() const noexcept { return submit_count_; }
-  std::uint64_t poll_count() const noexcept { return poll_count_; }
-  std::uint64_t open_count() const noexcept { return open_count_; }
-  std::uint64_t close_count() const noexcept { return close_count_; }
+  std::string_view backend_name() const noexcept override { return "mock"; }
+  bool is_real_backend() const noexcept override { return false; }
+  std::uint64_t submit_count() const noexcept override { return submit_count_; }
+  std::uint64_t poll_count() const noexcept override { return poll_count_; }
 
  private:
   std::uint64_t open_count_ = 0;
@@ -157,7 +195,8 @@ void sleep_until_deadline(Clock::time_point deadline) {
 void print_summary(const demo::StatsCollector& stats,
                    std::uint64_t blocks_completed,
                    std::chrono::nanoseconds elapsed,
-                   const MockXdpTxBackend& backend) {
+                   const demo::XdpTxSocket& socket,
+                   const demo::IXdpTxBackend& backend) {
   const long double elapsed_ns = static_cast<long double>(elapsed.count());
   const long double elapsed_sec = elapsed_ns / 1'000'000'000.0L;
   const long double avg_gbps = elapsed_sec > 0.0L
@@ -166,15 +205,31 @@ void print_summary(const demo::StatsCollector& stats,
                                    : 0.0L;
 
   std::cout << "demo_sender: summary"
+            << " backend=" << backend.backend_name()
+            << " transport=" << (backend.is_real_backend() ? "real" : "mock")
+            << " mode=" << (socket.mode() == demo::XdpTxMode::kZeroCopy ? "zero-copy" : "copy")
             << " blocks=" << blocks_completed
             << " bursts=" << stats.burst_count()
             << " packets=" << stats.packet_count()
             << " wire_bytes=" << stats.wire_bytes()
             << " avg_gbps=" << avg_gbps
             << " tx_errors=" << stats.tx_errors()
+            << " backpressure=" << socket.counters().tx_backpressure
             << " backend_submits=" << backend.submit_count()
             << " backend_polls=" << backend.poll_count()
             << '\n';
+}
+
+std::unique_ptr<demo::IXdpTxBackend> create_backend(BackendPreference preference) {
+  switch (preference) {
+    case BackendPreference::kMock:
+      return std::make_unique<MockXdpTxBackend>();
+    case BackendPreference::kReal:
+    case BackendPreference::kAuto:
+      return demo::make_af_xdp_tx_backend();
+  }
+
+  return demo::make_af_xdp_tx_backend();
 }
 
 }  // namespace
@@ -199,16 +254,27 @@ int main(int argc, char** argv) {
     std::cerr << "demo_sender: warning: failed to pin to CPU " << options.cpu << '\n';
   }
 
-  std::cerr << "demo_sender: using mockable XDP backend; no real packet transmission yet\n";
-
   const auto link = make_link_config(options);
   const auto tx_config = make_tx_config(options);
-  MockXdpTxBackend backend;
-  auto open_result = demo::XdpTxSocket::open(tx_config, backend);
+  const auto backend_preference = read_backend_preference();
+
+  std::unique_ptr<demo::IXdpTxBackend> backend = create_backend(backend_preference);
+  auto open_result = demo::XdpTxSocket::open(tx_config, *backend);
+  if (!open_result.socket && backend_preference == BackendPreference::kAuto) {
+    std::cerr << "demo_sender: real AF_XDP backend unavailable: " << open_result.error
+              << "; falling back to mock\n";
+    backend = create_backend(BackendPreference::kMock);
+    open_result = demo::XdpTxSocket::open(tx_config, *backend);
+  }
+
   if (!open_result.socket) {
     std::cerr << "demo_sender: " << open_result.error << '\n';
     return 1;
   }
+
+  std::cerr << "demo_sender: backend=" << backend->backend_name()
+            << " preference=" << backend_preference_name(backend_preference)
+            << " transport=" << (backend->is_real_backend() ? "real" : "mock") << '\n';
 
   auto socket = std::move(open_result.socket);
   const auto fragment_plan = demo::plan_fragments(options.block_bytes);
@@ -267,9 +333,8 @@ int main(int argc, char** argv) {
       const auto payload = std::span<const std::byte>{
           current_block.data() + frag_offset, frag_payload_bytes};
       const auto packet = demo::build_packet(link, header, payload);
-      (void)packet;
 
-      const auto outcome = socket->submit();
+      const auto outcome = socket->submit(packet.bytes);
       if (outcome != demo::XdpTxSubmitOutcome::kSubmitted) {
         stats.record_tx_error();
         socket->poll_completions();
@@ -296,12 +361,12 @@ int main(int argc, char** argv) {
     }
 
     if (Clock::now() >= next_stats_time) {
-      print_summary(stats, blocks_completed, Clock::now() - run_start, backend);
+      print_summary(stats, blocks_completed, Clock::now() - run_start, *socket, *backend);
       next_stats_time = Clock::now() +
                         std::chrono::milliseconds{options.stats_interval_ms};
     }
   }
 
-  print_summary(stats, blocks_completed, Clock::now() - run_start, backend);
+  print_summary(stats, blocks_completed, Clock::now() - run_start, *socket, *backend);
   return 0;
 }

@@ -5,8 +5,29 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "${script_dir}/.." && pwd)"
 build_dir="${repo_root}/build"
 binary="${build_dir}/demo_sender"
+temp_root="${repo_root}/tempdata"
 
 ifname="${DEMO_IFNAME:-lo}"
+backend="${DEMO_XDP_BACKEND:-auto}"
+duration_sec="${DEMO_DURATION_SEC:-1}"
+
+case "$duration_sec" in
+  ''|*[!0-9]*)
+    duration_sec=1
+    ;;
+esac
+if [ "$duration_sec" -gt 5 ]; then
+  duration_sec=5
+fi
+
+mkdir -p "$temp_root"
+run_dir="$(mktemp -d "${temp_root}/demo_sender.XXXXXX")"
+log_file="${run_dir}/demo_sender.log"
+
+cleanup() {
+  rm -rf "$run_dir"
+}
+trap cleanup EXIT
 
 if [ ! -f "${build_dir}/CMakeCache.txt" ]; then
   cmake -S "$repo_root" -B "$build_dir" >/dev/null
@@ -18,7 +39,7 @@ fi
 
 "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname"
 
-"$binary" \
+if ! DEMO_XDP_BACKEND="$backend" "$binary" \
   --ifname "$ifname" \
   --queue-id 0 \
   --src-mac 02:00:00:00:00:01 \
@@ -31,7 +52,17 @@ fi
   --blocks-per-burst 1 \
   --burst-size 32 \
   --cpu 0 \
-  --duration-sec 1 \
+  --duration-sec "$duration_sec" \
   --stats-interval-ms 1000 \
   --pattern counter \
-  --target-gbps 10
+  --target-gbps 10 >"$log_file" 2>&1; then
+  cat "$log_file" >&2
+  exit 1
+fi
+
+summary_line="$(grep -F 'demo_sender: summary' "$log_file" | tail -n 1 || true)"
+if [ -n "$summary_line" ]; then
+  printf '%s\n' "$summary_line"
+else
+  cat "$log_file"
+fi

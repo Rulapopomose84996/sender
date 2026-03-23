@@ -1,6 +1,6 @@
 # Runtime
 
-The current sender runtime is a bounded demo loop built on the CLI, protocol, IQ generation, packet builder, pacing/stats, and XDP wrapper abstractions. It is intentionally mockable at this stage: the binary exercises the sender pipeline, but the backend path is still a stand-in rather than a real AF_XDP transmit socket.
+The current sender runtime is a bounded demo loop built on the CLI, protocol, IQ generation, packet builder, pacing/stats, and XDP wrapper abstractions. The runtime now has a real AF_XDP-capable backend path, but it still keeps a safe mock fallback for development runs when hardware or queue setup is not ready.
 
 ## Build
 
@@ -35,9 +35,9 @@ The canonical demo entry point is `scripts/run_demo.sh`:
 ./scripts/run_demo.sh
 ```
 
-The script uses a single sender invocation with sample MAC/IP/port values, one block per burst, and a 10 Gbps target pacing hint. The current runtime emits summary stats and uses the mockable XDP backend path, so it is safe to run on a development machine without an attached AF_XDP-capable NIC.
+The script uses a single sender invocation with sample MAC/IP/port values, one block per burst, and a 10 Gbps target pacing hint. It writes temporary measurement output under `tempdata/`, extracts the final summary, and then deletes the temporary files.
 
-Runtime evidence from the bounded invocation is recorded in the baseline document. At this stage the runtime is confirmed functional on the mock backend only; it is not yet a real AF_XDP transmit measurement.
+For real-hardware attempts, set `DEMO_XDP_BACKEND=real` and point `DEMO_IFNAME` at the validated interface. For development safety, `DEMO_XDP_BACKEND=auto` keeps the mock fallback enabled when the real AF_XDP open path cannot be proven.
 
 ## Notes
 
@@ -46,9 +46,12 @@ Runtime evidence from the bounded invocation is recorded in the baseline documen
 - `--burst-size` caps the number of fragments submitted per TX burst.
 - `--blocks-per-burst` caps how many blocks can advance in one burst cycle.
 - `--target-gbps` and `--target-pps` are optional pacing hints.
+- `DEMO_DURATION_SEC` is clamped to `<= 5` seconds by `scripts/run_demo.sh` for measurement runs.
+- `DEMO_XDP_BACKEND` controls backend selection: `auto`, `real`, or `mock`.
 
 ## Current Limitations
 
-- Real AF_XDP transmit evidence is still missing.
+- Real AF_XDP transmit evidence still depends on a validated interface and a successful open/submit path; the runtime reports `transport=real` only when that path is actually exercised.
 - The current `6 Gbps` target is a later optimization goal, not a verified hardware result.
 - The loopback preflight path can skip attach, and the demo warns when running without root privileges.
+- 临时测量文件放在 `tempdata/` 下，提取证据后会自动清理。

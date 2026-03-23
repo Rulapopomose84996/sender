@@ -4,13 +4,15 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <span>
 
 namespace demo {
 
 inline constexpr std::size_t kXdpUmemFrameSizeBytes = 2048;
 inline constexpr std::size_t kXdpUmemFrameCount = 4096;
 inline constexpr std::size_t kXdpUmemHeadroomBytes = 0;
-inline constexpr std::size_t kXdpFillRingSize = 0;
+inline constexpr std::size_t kXdpFillRingSize = 2048;
 inline constexpr std::size_t kXdpCompletionRingSize = 2048;
 inline constexpr std::size_t kXdpTxRingSize = 2048;
 
@@ -48,8 +50,12 @@ class IXdpTxBackend {
 
   virtual std::string open(const XdpTxConfig& config, XdpTxMode* mode) = 0;
   virtual void close() = 0;
-  virtual XdpTxSubmitOutcome submit() = 0;
+  virtual XdpTxSubmitOutcome submit(std::span<const std::byte> packet) = 0;
   virtual void poll_completions() = 0;
+  virtual std::string_view backend_name() const noexcept = 0;
+  virtual bool is_real_backend() const noexcept = 0;
+  virtual std::uint64_t submit_count() const noexcept = 0;
+  virtual std::uint64_t poll_count() const noexcept = 0;
 };
 
 class XdpTxSocket;
@@ -70,20 +76,24 @@ class XdpTxSocket {
   XdpTxSocket& operator=(XdpTxSocket&&) = delete;
 
   void close();
-  XdpTxSubmitOutcome submit();
+  XdpTxSubmitOutcome submit(std::span<const std::byte> packet);
   void poll_completions();
 
   const XdpTxConfig& config() const;
   const XdpTxCounters& counters() const;
+  XdpTxMode mode() const;
 
  private:
-  XdpTxSocket(XdpTxConfig config, IXdpTxBackend* backend);
+  XdpTxSocket(XdpTxConfig config, XdpTxMode mode, IXdpTxBackend* backend);
 
   bool closed_ = false;
   XdpTxConfig config_;
+  XdpTxMode mode_ = XdpTxMode::kZeroCopy;
   IXdpTxBackend* backend_;
   XdpTxCounters counters_;
 };
+
+[[nodiscard]] std::unique_ptr<IXdpTxBackend> make_af_xdp_tx_backend();
 
 inline bool can_use_xdp_tx(const XdpTxConfig& config) {
   return config.umem_frame_size_bytes == kXdpUmemFrameSizeBytes &&

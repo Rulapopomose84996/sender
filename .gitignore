@@ -24,4 +24,4 @@ build.ninja
 *.tmp
 *.swp
 *.swo
-
+/tempdata/
