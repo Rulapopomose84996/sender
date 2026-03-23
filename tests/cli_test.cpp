@@ -127,6 +127,33 @@ TEST(CliTest, RejectsWraparoundSizedBlockBytesValue) {
                std::invalid_argument);
 }
 
+TEST(CliTest, RejectsOversizedMacTokenWithInvalidArgument) {
+  auto args = MakeValidArgsWithoutRateTarget();
+  SetOptionValue(args, "--src-mac", "10000000000000000:00:00:00:00:01");
+  auto argv = ToArgv(args);
+
+  EXPECT_THROW(static_cast<void>(demo::parse_args(static_cast<int>(argv.size()), argv.data())),
+               std::invalid_argument);
+}
+
+TEST(CliTest, RejectsOversizedIpv4TokenWithInvalidArgument) {
+  auto args = MakeValidArgsWithoutRateTarget();
+  SetOptionValue(args, "--src-ip", "4294967296.0.2.1");
+  auto argv = ToArgv(args);
+
+  EXPECT_THROW(static_cast<void>(demo::parse_args(static_cast<int>(argv.size()), argv.data())),
+               std::invalid_argument);
+}
+
+TEST(CliTest, RejectsOversizedRateTokenWithInvalidArgument) {
+  auto args = MakeValidArgsWithoutRateTarget();
+  args.insert(args.end(), {"--target-gbps", "1e9999"});
+  auto argv = ToArgv(args);
+
+  EXPECT_THROW(static_cast<void>(demo::parse_args(static_cast<int>(argv.size()), argv.data())),
+               std::invalid_argument);
+}
+
 TEST(CliTest, DefaultsToBestEffortModeWithoutRateTarget) {
   auto args = MakeValidArgsWithoutRateTarget();
   auto argv = ToArgv(args);

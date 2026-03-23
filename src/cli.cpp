@@ -2,6 +2,7 @@
 
 #include <array>
 #include <charconv>
+#include <limits>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -20,14 +21,32 @@ std::uint64_t parse_unsigned(std::string_view value, const char* field_name) {
   return parsed;
 }
 
+std::uint32_t parse_bounded_uint32(std::string_view value,
+                                   const char* field_name,
+                                   std::uint32_t minimum,
+                                   std::uint32_t maximum) {
+  const auto parsed = parse_unsigned(value, field_name);
+  if (parsed < minimum || parsed > maximum ||
+      parsed > std::numeric_limits<std::uint32_t>::max()) {
+    throw std::invalid_argument(std::string(field_name) + " is out of range");
+  }
+  return static_cast<std::uint32_t>(parsed);
+}
+
 double parse_double(std::string_view value, const char* field_name) {
-  std::string copy(value);
-  std::size_t consumed = 0;
-  const double parsed = std::stod(copy, &consumed);
-  if (consumed != copy.size()) {
+  try {
+    std::string copy(value);
+    std::size_t consumed = 0;
+    const double parsed = std::stod(copy, &consumed);
+    if (consumed != copy.size()) {
+      throw std::invalid_argument(std::string(field_name) + " must be a number");
+    }
+    return parsed;
+  } catch (const std::invalid_argument&) {
+    throw std::invalid_argument(std::string(field_name) + " must be a number");
+  } catch (const std::out_of_range&) {
     throw std::invalid_argument(std::string(field_name) + " must be a number");
   }
-  return parsed;
 }
 
 std::array<std::uint8_t, 6> parse_mac(std::string_view value, const char* field_name) {
@@ -41,9 +60,9 @@ std::array<std::uint8_t, 6> parse_mac(std::string_view value, const char* field_
       throw std::invalid_argument(std::string(field_name) + " must be a MAC address");
     }
 
-    std::size_t consumed = 0;
-    const auto parsed = std::stoul(std::string(part), &consumed, 16);
-    if (consumed != part.size() || parsed > 0xFFu) {
+    std::uint32_t parsed{};
+    const auto result = std::from_chars(part.data(), part.data() + part.size(), parsed, 16);
+    if (result.ec != std::errc{} || result.ptr != part.data() + part.size() || parsed > 0xFFu) {
       throw std::invalid_argument(std::string(field_name) + " must be a MAC address");
     }
 
@@ -71,9 +90,9 @@ std::array<std::uint8_t, 4> parse_ipv4(std::string_view value, const char* field
       throw std::invalid_argument(std::string(field_name) + " must be an IPv4 address");
     }
 
-    std::size_t consumed = 0;
-    const auto parsed = std::stoul(std::string(part), &consumed, 10);
-    if (consumed != part.size() || parsed > 255u) {
+    std::uint32_t parsed{};
+    const auto result = std::from_chars(part.data(), part.data() + part.size(), parsed, 10);
+    if (result.ec != std::errc{} || result.ptr != part.data() + part.size() || parsed > 255u) {
       throw std::invalid_argument(std::string(field_name) + " must be an IPv4 address");
     }
 
@@ -131,7 +150,10 @@ RuntimeOptions parse_args(int argc, char** argv) {
       options.ifname = std::string(value);
       have_ifname = true;
     } else if (flag == "--queue-id") {
-      options.queue_id = static_cast<std::uint32_t>(parse_unsigned(value, "--queue-id"));
+      options.queue_id = parse_bounded_uint32(value,
+                                              "--queue-id",
+                                              0u,
+                                              std::numeric_limits<std::uint32_t>::max());
       have_queue_id = true;
     } else if (flag == "--src-mac") {
       options.src_mac = parse_mac(value, "--src-mac");
@@ -160,28 +182,27 @@ RuntimeOptions parse_args(int argc, char** argv) {
       options.dst_port = static_cast<std::uint16_t>(parsed);
       have_dst_port = true;
     } else if (flag == "--block-bytes") {
-      const auto parsed = parse_unsigned(value, "--block-bytes");
-      if (parsed == 0u || parsed > kMaxBlockBytes) {
-        throw std::invalid_argument("--block-bytes must be between 1 and the configured upper bound");
-      }
-      options.block_bytes = static_cast<std::uint32_t>(parsed);
+      options.block_bytes = parse_bounded_uint32(value, "--block-bytes", 1u, kMaxBlockBytes);
       have_block_bytes = true;
     } else if (flag == "--blocks-per-burst") {
-      options.blocks_per_burst =
-          static_cast<std::uint32_t>(parse_unsigned(value, "--blocks-per-burst"));
+      options.blocks_per_burst = parse_bounded_uint32(
+          value, "--blocks-per-burst", 1u, std::numeric_limits<std::uint32_t>::max());
       have_blocks_per_burst = true;
     } else if (flag == "--burst-size") {
-      options.burst_size = static_cast<std::uint32_t>(parse_unsigned(value, "--burst-size"));
+      options.burst_size =
+          parse_bounded_uint32(value, "--burst-size", 1u, std::numeric_limits<std::uint32_t>::max());
       have_burst_size = true;
     } else if (flag == "--cpu") {
-      options.cpu = static_cast<std::uint32_t>(parse_unsigned(value, "--cpu"));
+      options.cpu =
+          parse_bounded_uint32(value, "--cpu", 0u, std::numeric_limits<std::uint32_t>::max());
       have_cpu = true;
     } else if (flag == "--duration-sec") {
-      options.duration_sec = static_cast<std::uint32_t>(parse_unsigned(value, "--duration-sec"));
+      options.duration_sec = parse_bounded_uint32(
+          value, "--duration-sec", 1u, std::numeric_limits<std::uint32_t>::max());
       have_duration_sec = true;
     } else if (flag == "--stats-interval-ms") {
-      options.stats_interval_ms =
-          static_cast<std::uint32_t>(parse_unsigned(value, "--stats-interval-ms"));
+      options.stats_interval_ms = parse_bounded_uint32(
+          value, "--stats-interval-ms", 1u, std::numeric_limits<std::uint32_t>::max());
       have_stats_interval_ms = true;
     } else if (flag == "--pattern") {
       options.pattern = std::string(value);
