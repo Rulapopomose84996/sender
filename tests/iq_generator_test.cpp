@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <stdexcept>
 
 #include "demo/iq_generator.h"
 
@@ -22,4 +23,9 @@ TEST(IqGeneratorTest, GeneratedBlockIsInterleavedLittleEndianIqSamples) {
   EXPECT_EQ(block[5], std::byte{0x00});
   EXPECT_EQ(block[6], std::byte{0x03});
   EXPECT_EQ(block[7], std::byte{0x00});
+}
+
+TEST(IqGeneratorTest, RejectsUnsupportedPatternValues) {
+  EXPECT_THROW(static_cast<void>(demo::generate_iq_block(8u, static_cast<demo::Pattern>(255))),
+               std::invalid_argument);
 }

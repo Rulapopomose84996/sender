@@ -40,7 +40,7 @@ struct FragmentPlan {
 inline std::uint16_t fragment_flags(std::uint32_t frag_idx,
                                     std::uint32_t frag_count) {
   if (frag_idx >= frag_count) {
-    return 0;
+    throw std::out_of_range("frag_idx must be less than frag_count");
   }
 
   std::uint16_t flags = 0;

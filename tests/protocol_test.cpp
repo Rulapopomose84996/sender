@@ -1,4 +1,5 @@
 #include <gtest/gtest.h>
+#include <stdexcept>
 
 #include "demo/protocol.h"
 
@@ -43,4 +44,8 @@ TEST(ProtocolTest, FirstAndLastFragmentFlagsAreSetCorrectly) {
   EXPECT_EQ(demo::fragment_flags(0u, 3u), 0x0001u);
   EXPECT_EQ(demo::fragment_flags(1u, 3u), 0x0000u);
   EXPECT_EQ(demo::fragment_flags(2u, 3u), 0x0002u);
+}
+
+TEST(ProtocolTest, FragmentFlagsRejectOutOfRangeFragmentIndex) {
+  EXPECT_THROW(static_cast<void>(demo::fragment_flags(3u, 3u)), std::out_of_range);
 }
