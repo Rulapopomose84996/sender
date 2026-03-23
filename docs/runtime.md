@@ -1,61 +1,63 @@
 # Runtime
 
-The current sender runtime is a bounded demo loop built on the CLI, protocol, IQ generation, packet builder, pacing/stats, and XDP wrapper abstractions. The runtime now has a real AF_XDP-capable backend path, but it still keeps a safe mock fallback for development runs when hardware or queue setup is not ready.
+这个文件只说明如何构建、如何运行，以及真实链路实测时的临时文件规则。当前状态判断请看 [`docs/当前状态总览.md`](当前状态总览.md)，事实证据请看 [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](baselines/2026-03-23-af-xdp-host-baseline.md)。
 
 ## Build
 
-Configure and build the project with CMake:
+用标准 CMake 流程构建：
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ```
 
-This produces `build/demo_sender`.
-
-## Verification
-
-The full verified command list and recorded outputs are kept in [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md). This file keeps only the runtime-specific usage notes and current status.
+构建产物会生成在 `build/demo_sender`。
 
 ## Preflight
 
-Run the AF_XDP helper to inspect the target interface and decide whether an attach path is needed:
+先用 AF_XDP 辅助脚本检查目标接口和 attach 决策：
 
 ```bash
 ./scripts/setup_af_xdp.sh --ifname lo --decision-only
 ```
 
-Use a real interface name when you are evaluating actual hardware.
+在真实硬件验证时，把 `--ifname` 换成实际网口名。
 
 ## Demo Run
 
-The canonical demo entry point is `scripts/run_demo.sh`:
+统一通过 `scripts/run_demo.sh` 启动：
 
 ```bash
 ./scripts/run_demo.sh
 ```
 
-The script uses a single sender invocation with sample MAC/IP/port values, one block per burst, and a 10 Gbps target pacing hint. It writes temporary measurement output under `tempdata/`, extracts the final summary, and then deletes the temporary files.
+脚本会使用单次 sender 调用、样例 MAC/IP/port、每次 burst 一个 block，并把临时测量输出放到 `tempdata/`，提取最终摘要后再删除临时文件。
 
-The runtime startup line reports `backend=`, `preference=`, and `transport=`. The summary line reports `mode=`, `blocks=`, `bursts=`, `packets=`, `wire_bytes=`, `avg_gbps=`, `tx_errors=`, `backpressure=`, `backend_submits=`, and `backend_polls=`.
+运行时会先打印 `backend=`、`preference=`、`transport=`，再打印 `mode=`、`blocks=`、`bursts=`、`packets=`、`wire_bytes=`、`avg_gbps=`、`tx_errors=`、`backpressure=`、`backend_submits=` 和 `backend_polls=`。
 
-For real-hardware attempts, set `DEMO_XDP_BACKEND=real` and point `DEMO_IFNAME` at the validated interface. For development safety, `DEMO_XDP_BACKEND=auto` keeps the mock fallback enabled when the real AF_XDP open path cannot be proven.
+真实链路尝试时，使用：
+
+```bash
+DEMO_IFNAME=enp1s0f2np2 \
+DEMO_XDP_BACKEND=real \
+DEMO_DURATION_SEC=5 \
+./scripts/run_demo.sh
+```
+
+开发和诊断时可以用 `DEMO_XDP_BACKEND=auto` 或 `mock`，但这不作为真实硬件吞吐证据。
 
 ## Notes
 
-- `--help` prints the runtime option summary.
-- `--duration-sec` bounds the loop.
-- `--burst-size` caps the number of fragments submitted per TX burst.
-- `--blocks-per-burst` caps how many blocks can advance in one burst cycle.
-- `--target-gbps` and `--target-pps` are optional pacing hints.
-- `DEMO_DURATION_SEC` is clamped to `<= 5` seconds by `scripts/run_demo.sh` for measurement runs.
-- `DEMO_XDP_BACKEND` controls backend selection: `auto`, `real`, or `mock`.
+- `--help` 会打印运行参数摘要。
+- `--duration-sec` 会限制循环时长。
+- `--burst-size` 会限制每次 TX burst 发送的 fragment 数。
+- `--blocks-per-burst` 会限制单次 burst 可推进的 block 数。
+- `--target-gbps` 和 `--target-pps` 是可选的 pacing hint。
+- `DEMO_DURATION_SEC` 会被 `scripts/run_demo.sh` 限制到 `<= 5` 秒，符合后续实测约束。
+- `DEMO_XDP_BACKEND` 支持 `auto`、`real`、`mock`。
 
-## Current Limitations
+## 当前边界
 
-- Real AF_XDP transmit evidence still depends on a validated interface and a successful open/submit path; the runtime reports `transport=real` only when that path is actually exercised.
-- The current `6 Gbps` target is a later optimization goal, not a verified hardware result.
-- The loopback preflight path can skip attach, and the demo warns when running without root privileges.
-- 临时测量文件放在 `tempdata/` 下，提取证据后会自动清理。
-
-中文摘要：当前 runtime 先给出 `backend=` / `preference=` / `transport=` 的运行状态，再给出汇总字段；现有证据仍不足以证明真实 AF_XDP 硬件收发。
+- 本文件不判断当前是否已经进入真实 AF_XDP 路径，这个结论由 [`docs/当前状态总览.md`](当前状态总览.md) 统一维护。
+- 临时测量目录只应该出现在 `tempdata/` 下。
+- 提取证据后，应删除对应的临时输出目录。

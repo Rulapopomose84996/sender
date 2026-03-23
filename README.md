@@ -1,56 +1,36 @@
 # AF_XDP Radar Sender Demo
 
-This repository contains a bounded AF_XDP radar IQ sender demo and the host baseline needed to decide whether AF_XDP zero-copy is viable on the current machine. The implementation is still in a functional stage: the sender runs through a mockable XDP backend, and the current throughput evidence is a functional baseline rather than a real AF_XDP transmit result.
+这个仓库包含一个受约束的 AF_XDP radar IQ sender demo，以及判断当前机器是否适合 AF_XDP zero-copy 的主机基线。当前仓库已经完成功能阶段整理，但真实 AF_XDP 硬件收发路径还没有形成可复用的实测结论。
 
-## Workflow
+## 当前入口
 
-The baseline-first workflow is mandatory:
+1. 先看 [`docs/当前状态总览.md`](docs/当前状态总览.md)，了解当前状态、限制和下一步执行入口。
+2. 再看 [`docs/runtime.md`](docs/runtime.md)，了解构建和运行方式。
+3. 需要事实证据时，查看 [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md)。
+4. 需要追溯历史整理过程时，查看 [`docs/归档/阶段执行归档-2026-03-23.md`](docs/归档/阶段执行归档-2026-03-23.md)。
 
-1. Collect and review the host baseline in `docs/baselines/2026-03-23-af-xdp-host-baseline.md`.
-2. Use the approved design in `docs/superpowers/specs/2026-03-23-af-xdp-radar-demo-design.md` and the implementation plan in `docs/superpowers/plans/2026-03-23-af-xdp-radar-demo.md`.
-3. Only then proceed with the sender implementation and runtime verification.
+## 项目概览
 
-## Build Requirements
+- 代码目标是一个单向发送型的 AF_XDP demo。
+- 当前运行链路仍保留 `real` / `auto` / `mock` 的后端选择。
+- 现阶段的文档结构已经拆分为“当前有效文档 + 历史归档文档”。
+- 后续真实链路测试还没有开始，本轮只做文档重组，不做硬件实测。
 
-Verified build inputs on this host:
+## 构建
 
-- Linux x86_64 with AF_XDP and BPF support enabled in the kernel.
-- `cmake 3.28.3`
-- `gcc/g++ 13.3.0`
-- `clang/clang++ 18.1.3`
-- `ninja 1.11.1`
-- `pkg-config 1.8.1`
-- `libbpf 1.3.0`
-- `/usr/include/linux/if_xdp.h`, `/usr/include/bpf/bpf.h`, and `/usr/include/bpf/libbpf.h`
-
-- The demo targets Linux on the current host baseline and assumes an MTU 1500 Ethernet path.
-- The repository keeps the approved design docs and baseline facts as the source of truth for scope and environment fit.
-
-## Build
-
-Use the standard CMake flow:
+标准 CMake 构建方式如下：
 
 ```bash
 cmake -S . -B build
 cmake --build build
 ```
 
-Verified commands and recorded outputs are kept in [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md).
+## 运行
 
-## Run
-
-Runtime entry points are available through `scripts/run_demo.sh`:
+运行入口是 `scripts/run_demo.sh`：
 
 ```bash
 ./scripts/run_demo.sh
 ```
 
-Current limitations:
-
-- The runtime prints a startup line with `backend=`, `preference=`, and `transport=`, then a summary line with `mode=`, `blocks=`, `bursts=`, `packets=`, `wire_bytes=`, `avg_gbps=`, `tx_errors=`, `backpressure=`, `backend_submits=`, and `backend_polls=`.
-- The current single-port throughput evidence is documented in the baseline as a mock-backend functional-stage result, not a measured AF_XDP hardware result.
-- `6 Gbps` is the later optimization target on the real transmit path and has not yet been validated on hardware.
-
-中文摘要：当前 runtime 仍以 mock 后端证据为主，`backend=` / `preference=` / `transport=` 只是运行状态描述，不代表真实 AF_XDP 硬件收发已经被证明。
-
-See [`docs/runtime.md`](docs/runtime.md) and [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md) for the verification record.
+如果要确认运行限制、`tempdata/` 约束、`<=5s` 实测时长和后续的真实链路步骤，请以 [`docs/runtime.md`](docs/runtime.md) 和 [`docs/当前状态总览.md`](docs/当前状态总览.md) 为准。
