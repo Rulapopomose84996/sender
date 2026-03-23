@@ -3,12 +3,15 @@ set -euo pipefail
 
 mode="auto"
 ifname=""
-build_dir="build"
+driver_override=""
+script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+repo_root="$(cd -- "${script_dir}/.." && pwd)"
+build_dir="${repo_root}/build"
 decision_only=0
 
 usage() {
   cat <<'EOF'
-Usage: setup_af_xdp.sh [--ifname IFACE] [--build-dir DIR] [--mode auto|attach|skip] [--decision-only]
+Usage: setup_af_xdp.sh [--ifname IFACE] [--driver DRIVER] [--build-dir DIR] [--mode auto|attach|skip] [--decision-only]
 
 --mode auto    Decide from host facts and an optional override
 --mode attach  Force the minimal XDP program attach path
@@ -26,6 +29,11 @@ while [ $# -gt 0 ]; do
     --ifname)
       [ $# -ge 2 ] || die "--ifname requires a value"
       ifname=$2
+      shift 2
+      ;;
+    --driver)
+      [ $# -ge 2 ] || die "--driver requires a value"
+      driver_override=$2
       shift 2
       ;;
     --build-dir)
@@ -52,13 +60,34 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+case "$build_dir" in
+  /*) ;;
+  *) build_dir="${repo_root}/${build_dir}" ;;
+esac
+
 detect_driver() {
+  if [ -n "$driver_override" ]; then
+    printf '%s\n' "$driver_override"
+    return 0
+  fi
+
   [ -n "$ifname" ] || return 0
   if ! command -v ethtool >/dev/null 2>&1; then
     return 0
   fi
 
   ethtool -i "$ifname" 2>/dev/null | awk -F': ' '/^driver:/ {print $2; exit}'
+}
+
+known_attach_driver() {
+  case "$1" in
+    ice)
+      return 0
+      ;;
+    *)
+      return 1
+      ;;
+  esac
 }
 
 decide_attach_path() {
@@ -79,21 +108,21 @@ decide_attach_path() {
   esac
 
   if [ "${XDP_ATTACH_REQUIRED:-0}" = "1" ]; then
-    printf 'attach\n'
+    local driver
+    driver=$(detect_driver || true)
+    if known_attach_driver "$driver"; then
+      printf 'attach\n'
+    else
+      printf 'skip\n'
+    fi
     return 0
   fi
 
   local driver
   driver=$(detect_driver || true)
   case "$driver" in
-    i40e)
-      printf 'skip\n'
-      ;;
-    "")
-      printf 'skip\n'
-      ;;
     *)
-      printf 'attach\n'
+      printf 'skip\n'
       ;;
   esac
 }

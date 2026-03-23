@@ -19,23 +19,48 @@ add_custom_target(sender_demo
   COMMENT "Placeholder demo target; real demo sources arrive in a later task"
 )
 
-find_program(CLANG_EXECUTABLE clang)
-set(XDP_PROG_OBJECT "${CMAKE_CURRENT_BINARY_DIR}/xdp_prog.o")
-if(CLANG_EXECUTABLE)
-  add_custom_command(
-    OUTPUT "${XDP_PROG_OBJECT}"
-    COMMAND "${CLANG_EXECUTABLE}" -O2 -g -target bpf -D__TARGET_ARCH_x86
-            -I/usr/include/x86_64-linux-gnu
-            -c "${CMAKE_CURRENT_SOURCE_DIR}/src/xdp_prog.c"
-            -o "${XDP_PROG_OBJECT}"
-    DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/xdp_prog.c"
-    VERBATIM
+option(SENDER_BUILD_XDP_PROG "Build the minimal XDP attach program" ON)
+if(SENDER_BUILD_XDP_PROG)
+  find_program(CLANG_EXECUTABLE clang)
+  set(_xdp_include_paths /usr/include /usr/local/include)
+  if(CMAKE_SYSROOT)
+    list(PREPEND _xdp_include_paths
+      "${CMAKE_SYSROOT}/usr/include"
+      "${CMAKE_SYSROOT}/usr/local/include")
+  endif()
+  if(CMAKE_LIBRARY_ARCHITECTURE)
+    list(PREPEND _xdp_include_paths
+      "/usr/include/${CMAKE_LIBRARY_ARCHITECTURE}"
+      "/usr/local/include/${CMAKE_LIBRARY_ARCHITECTURE}")
+  endif()
+  find_path(ASM_TYPES_INCLUDE_DIR
+    NAMES asm/types.h
+    PATHS ${_xdp_include_paths}
   )
-  add_custom_target(xdp_prog_bpf ALL DEPENDS "${XDP_PROG_OBJECT}")
+
+  set(XDP_PROG_OBJECT "${CMAKE_CURRENT_BINARY_DIR}/xdp_prog.o")
+  if(CLANG_EXECUTABLE AND ASM_TYPES_INCLUDE_DIR)
+    add_custom_command(
+      OUTPUT "${XDP_PROG_OBJECT}"
+      COMMAND "${CLANG_EXECUTABLE}" -O2 -g -target bpf -D__TARGET_ARCH_x86
+              -I${ASM_TYPES_INCLUDE_DIR}
+              -c "${CMAKE_CURRENT_SOURCE_DIR}/src/xdp_prog.c"
+              -o "${XDP_PROG_OBJECT}"
+      DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/xdp_prog.c"
+      VERBATIM
+    )
+    add_custom_target(xdp_prog_bpf ALL DEPENDS "${XDP_PROG_OBJECT}")
+  else()
+    add_custom_target(xdp_prog_bpf ALL
+      COMMAND "${CMAKE_COMMAND}" -E cmake_echo_color --cyan
+              "skipping xdp_prog.o build (clang or asm/types.h include path not found)"
+      VERBATIM
+    )
+  endif()
 else()
   add_custom_target(xdp_prog_bpf ALL
     COMMAND "${CMAKE_COMMAND}" -E cmake_echo_color --cyan
-            "clang not found; skipping xdp_prog.o build"
+            "SENDER_BUILD_XDP_PROG=OFF; skipping xdp_prog.o build"
     VERBATIM
   )
 endif()

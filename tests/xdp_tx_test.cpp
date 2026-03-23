@@ -226,7 +226,17 @@ TEST(XdpTxTest, SocketIsNotCopyableOrMovable) {
 TEST(XdpTxTest, SetupScriptDecisionSkipsAttachOnKnownNativeDriver) {
   int exit_code = 0;
   const std::string command = "bash \"" + setup_script_path() +
-                              "\" --ifname enp1s0f2np2 --decision-only";
+                              "\" --driver i40e --decision-only";
+  const std::string output = trim_copy(run_command(command, &exit_code));
+
+  ASSERT_EQ(exit_code, 0);
+  EXPECT_EQ(output, "skip");
+}
+
+TEST(XdpTxTest, SetupScriptDecisionSkipsAttachForOtherDriversInAutoMode) {
+  int exit_code = 0;
+  const std::string command = "bash \"" + setup_script_path() +
+                              "\" --driver ice --decision-only";
   const std::string output = trim_copy(run_command(command, &exit_code));
 
   ASSERT_EQ(exit_code, 0);
@@ -246,7 +256,7 @@ TEST(XdpTxTest, SetupScriptDecisionCanForceExplicitSkip) {
 TEST(XdpTxTest, SetupScriptDecisionCanForceAttachMode) {
   int exit_code = 0;
   const std::string command = "XDP_ATTACH_REQUIRED=1 bash \"" + setup_script_path() +
-                              "\" --decision-only";
+                              "\" --driver ice --decision-only";
   const std::string output = trim_copy(run_command(command, &exit_code));
 
   ASSERT_EQ(exit_code, 0);
