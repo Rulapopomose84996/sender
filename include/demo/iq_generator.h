@@ -1,7 +1,9 @@
 #pragma once
 
+#include <cstddef>
+
 namespace demo {
 
-inline constexpr int kIqGeneratorPlaceholder = 0;
+inline constexpr std::size_t kIqSampleBytes = 4;
 
 }  // namespace demo

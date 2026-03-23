@@ -2,6 +2,6 @@
 
 #include "demo/iq_generator.h"
 
-TEST(IqGeneratorTest, CompilesWithPlaceholderHeader) {
-  SUCCEED();
+TEST(IqGeneratorTest, InterleavedIqSampleUsesFourBytes) {
+  EXPECT_EQ(demo::kIqSampleBytes, 4u);
 }

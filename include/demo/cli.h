@@ -9,8 +9,8 @@ struct RuntimeOptions {
   std::string destination;
 };
 
-inline bool validate_runtime_options(const RuntimeOptions& /*options*/) {
-  return false;
+inline bool validate_runtime_options(const RuntimeOptions& options) {
+  return !options.ifname.empty() && !options.destination.empty();
 }
 
 }  // namespace demo
