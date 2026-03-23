@@ -16,6 +16,8 @@ Usage: setup_af_xdp.sh [--ifname IFACE] [--driver DRIVER] [--build-dir DIR] [--m
 --mode auto    Decide from host facts and an optional override
 --mode attach  Force the minimal XDP program attach path
 --mode skip    Force an explicit skip of the attach path
+
+Without --decision-only the script also prints a lightweight preflight summary for the selected interface.
 EOF
 }
 
@@ -64,6 +66,103 @@ case "$build_dir" in
   /*) ;;
   *) build_dir="${repo_root}/${build_dir}" ;;
 esac
+
+have_command() {
+  command -v "$1" >/dev/null 2>&1
+}
+
+warn() {
+  printf 'setup_af_xdp: warning: %s\n' "$1" >&2
+}
+
+require_runtime_commands() {
+  local missing=0
+  local cmd
+  for cmd in ip ethtool awk uname id; do
+    if ! have_command "$cmd"; then
+      warn "missing command: $cmd"
+      missing=1
+    fi
+  done
+
+  return 0
+}
+
+current_uid() {
+  if have_command id; then
+    id -u
+    return 0
+  fi
+
+  printf 'unknown\n'
+}
+
+summarize_interface() {
+  [ -n "$ifname" ] || {
+    warn "--ifname was not provided; interface summary is unavailable"
+    return 0
+  }
+
+  printf 'setup_af_xdp: preflight interface=%s\n' "$ifname"
+
+  if have_command ip; then
+    if ! ip link show dev "$ifname" >/dev/null 2>&1; then
+      warn "interface $ifname is not visible to ip link"
+    else
+      if have_command awk; then
+        ip -details link show dev "$ifname" 2>/dev/null | awk '
+          /state / { print "setup_af_xdp: link_state=" $0 }
+          /mtu / { print "setup_af_xdp: link_details=" $0; exit }
+        '
+        ip addr show dev "$ifname" 2>/dev/null | awk '
+          /^ *inet / { print "setup_af_xdp: addr=" $2 }
+        '
+      else
+        warn "awk missing; cannot format link and address summary"
+      fi
+    fi
+  fi
+
+  local driver=""
+  if [ -n "$driver_override" ]; then
+    driver="$driver_override"
+  elif have_command ethtool; then
+    driver=$( (ethtool -i "$ifname" 2>/dev/null || true) | awk -F': ' '/^driver:/ {print $2; exit}' )
+  fi
+
+  if [ -n "$driver" ]; then
+    printf 'setup_af_xdp: driver=%s\n' "$driver"
+  else
+    warn "could not determine driver for $ifname"
+  fi
+
+  if have_command ethtool; then
+    if have_command awk; then
+      (ethtool -i "$ifname" 2>/dev/null || true) | awk -F': ' '
+        /^version:/ { print "setup_af_xdp: driver_version=" $2 }
+        /^firmware-version:/ { print "setup_af_xdp: firmware=" $2 }
+        /^bus-info:/ { print "setup_af_xdp: bus_info=" $2 }
+      '
+      (ethtool "$ifname" 2>/dev/null || true) | awk '
+        /^Speed:/ { print "setup_af_xdp: speed=" $2 }
+        /^Duplex:/ { print "setup_af_xdp: duplex=" $2 }
+        /^Link detected:/ { print "setup_af_xdp: link_detected=" $3 }
+      '
+    else
+      warn "awk missing; cannot format ethtool summary"
+    fi
+  else
+    warn "ethtool missing; driver and link detail summary is incomplete"
+  fi
+
+  if [ "$(current_uid)" != "0" ]; then
+    warn "running as non-root; AF_XDP attach and some diagnostics may fail without privileges"
+  fi
+
+  if [ -n "$driver" ] && ! known_attach_driver "$driver"; then
+    warn "driver $driver is not in the known zero-copy attach list; zero-copy prerequisites may be missing"
+  fi
+}
 
 detect_driver() {
   if [ -n "$driver_override" ]; then
@@ -150,12 +249,18 @@ ensure_attach_object() {
 
 attach_xdp_program() {
   [ -n "$ifname" ] || die "--ifname is required when attach mode is selected"
-  command -v ip >/dev/null 2>&1 || die "ip command is required for attach mode"
+  have_command ip || die "ip command is required for attach mode"
 
   local obj
   obj=$(ensure_attach_object)
   ip link set dev "$ifname" xdpdrv obj "$obj" sec xdp
 }
+
+require_runtime_commands
+
+if [ "$decision_only" -eq 0 ]; then
+  summarize_interface
+fi
 
 decision=$(decide_attach_path)
 if [ "$decision_only" -eq 1 ]; then

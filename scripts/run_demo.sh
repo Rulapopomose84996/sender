@@ -16,7 +16,7 @@ if [ ! -x "$binary" ]; then
   cmake --build "$build_dir" --target demo_sender >/dev/null
 fi
 
-"${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --decision-only
+"${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname"
 
 "$binary" \
   --ifname "$ifname" \

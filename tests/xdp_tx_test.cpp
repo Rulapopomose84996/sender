@@ -262,3 +262,14 @@ TEST(XdpTxTest, SetupScriptDecisionCanForceAttachMode) {
   ASSERT_EQ(exit_code, 0);
   EXPECT_EQ(output, "attach");
 }
+
+TEST(XdpTxTest, SetupScriptEmitsPreflightSummaryWithoutDecisionOnly) {
+  int exit_code = 0;
+  const std::string command =
+      "bash \"" + setup_script_path() + "\" --ifname lo --driver i40e";
+  const std::string output = trim_copy(run_command(command, &exit_code));
+
+  ASSERT_EQ(exit_code, 0);
+  EXPECT_NE(output.find("setup_af_xdp: preflight interface=lo"), std::string::npos);
+  EXPECT_NE(output.find("setup_af_xdp: driver=i40e"), std::string::npos);
+}
