@@ -14,6 +14,10 @@ std::string unsupported_mode_error() {
 XdpTxSocket::XdpTxSocket(XdpTxConfig config, IXdpTxBackend* backend)
     : config_(std::move(config)), backend_(backend) {}
 
+XdpTxSocket::~XdpTxSocket() {
+  close();
+}
+
 XdpTxOpenResult XdpTxSocket::open(const XdpTxConfig& config, IXdpTxBackend& backend) {
   XdpTxMode mode = XdpTxMode::kZeroCopy;
   const std::string backend_error = backend.open(config, &mode);
@@ -30,18 +34,26 @@ XdpTxOpenResult XdpTxSocket::open(const XdpTxConfig& config, IXdpTxBackend& back
   return result;
 }
 
-bool XdpTxSocket::submit() {
-  const auto outcome = backend_->submit();
-  if (outcome == XdpTxSubmitOutcome::kSubmitted) {
-    return true;
+void XdpTxSocket::close() {
+  if (closed_) {
+    return;
   }
 
+  closed_ = true;
+  if (backend_ != nullptr) {
+    backend_->close();
+    backend_ = nullptr;
+  }
+}
+
+XdpTxSubmitOutcome XdpTxSocket::submit() {
+  const auto outcome = backend_->submit();
   if (outcome == XdpTxSubmitOutcome::kTxRingExhausted ||
       outcome == XdpTxSubmitOutcome::kNoFreeFrame) {
     ++counters_.tx_backpressure;
   }
 
-  return false;
+  return outcome;
 }
 
 void XdpTxSocket::poll_completions() {

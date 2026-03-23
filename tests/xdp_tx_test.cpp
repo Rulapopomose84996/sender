@@ -13,11 +13,14 @@ class FakeXdpTxBackend : public demo::IXdpTxBackend {
   demo::XdpTxMode reported_mode = demo::XdpTxMode::kZeroCopy;
   std::queue<demo::XdpTxSubmitOutcome> submit_outcomes;
   int poll_calls = 0;
+  int close_calls = 0;
 
   std::string open(const demo::XdpTxConfig&, demo::XdpTxMode* mode) override {
     *mode = reported_mode;
     return open_error;
   }
+
+  void close() override { ++close_calls; }
 
   demo::XdpTxSubmitOutcome submit() override {
     if (submit_outcomes.empty()) {
@@ -92,7 +95,7 @@ TEST(XdpTxTest, IncrementsBackpressureWhenTxRingIsExhausted) {
   const auto result = demo::XdpTxSocket::open(config, backend);
   ASSERT_TRUE(result.socket);
 
-  EXPECT_FALSE(result.socket->submit());
+  EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kTxRingExhausted);
   EXPECT_EQ(result.socket->counters().tx_backpressure, 1u);
 }
 
@@ -105,7 +108,52 @@ TEST(XdpTxTest, IncrementsBackpressureWhenNoFreeFrame) {
   const auto result = demo::XdpTxSocket::open(config, backend);
   ASSERT_TRUE(result.socket);
 
-  EXPECT_FALSE(result.socket->submit());
+  EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kNoFreeFrame);
   EXPECT_EQ(result.socket->counters().tx_backpressure, 1u);
 }
 
+TEST(XdpTxTest, DistinctSubmitOutcomesAreObservable) {
+  demo::XdpTxConfig config{};
+
+  FakeXdpTxBackend backend;
+  backend.submit_outcomes.push(demo::XdpTxSubmitOutcome::kSubmitted);
+  backend.submit_outcomes.push(demo::XdpTxSubmitOutcome::kTxRingExhausted);
+  backend.submit_outcomes.push(demo::XdpTxSubmitOutcome::kNoFreeFrame);
+
+  const auto result = demo::XdpTxSocket::open(config, backend);
+  ASSERT_TRUE(result.socket);
+
+  EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kSubmitted);
+  EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kTxRingExhausted);
+  EXPECT_EQ(result.socket->submit(), demo::XdpTxSubmitOutcome::kNoFreeFrame);
+  EXPECT_EQ(result.socket->counters().tx_backpressure, 2u);
+}
+
+TEST(XdpTxTest, CloseIsCalledExactlyOnceOnDestruction) {
+  FakeXdpTxBackend backend;
+
+  {
+    demo::XdpTxConfig config{};
+    const auto result = demo::XdpTxSocket::open(config, backend);
+    ASSERT_TRUE(result.socket);
+    EXPECT_EQ(backend.close_calls, 0);
+  }
+
+  EXPECT_EQ(backend.close_calls, 1);
+}
+
+TEST(XdpTxTest, ExplicitCloseIsIdempotentAndDestructorDoesNotDoubleClose) {
+  FakeXdpTxBackend backend;
+
+  {
+    demo::XdpTxConfig config{};
+    auto result = demo::XdpTxSocket::open(config, backend);
+    ASSERT_TRUE(result.socket);
+
+    result.socket->close();
+    result.socket->close();
+    EXPECT_EQ(backend.close_calls, 1);
+  }
+
+  EXPECT_EQ(backend.close_calls, 1);
+}

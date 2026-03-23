@@ -46,6 +46,7 @@ class IXdpTxBackend {
   virtual ~IXdpTxBackend() = default;
 
   virtual std::string open(const XdpTxConfig& config, XdpTxMode* mode) = 0;
+  virtual void close() = 0;
   virtual XdpTxSubmitOutcome submit() = 0;
   virtual void poll_completions() = 0;
 };
@@ -60,8 +61,10 @@ struct XdpTxOpenResult {
 class XdpTxSocket {
  public:
   static XdpTxOpenResult open(const XdpTxConfig& config, IXdpTxBackend& backend);
+  ~XdpTxSocket();
 
-  bool submit();
+  void close();
+  XdpTxSubmitOutcome submit();
   void poll_completions();
 
   const XdpTxConfig& config() const;
@@ -70,6 +73,7 @@ class XdpTxSocket {
  private:
   XdpTxSocket(XdpTxConfig config, IXdpTxBackend* backend);
 
+  bool closed_ = false;
   XdpTxConfig config_;
   IXdpTxBackend* backend_;
   XdpTxCounters counters_;
