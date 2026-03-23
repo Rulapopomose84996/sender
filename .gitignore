@@ -1,0 +1,27 @@
+# Build outputs
+/build/
+/cmake-build-*/
+/out/
+/dist/
+
+# CMake and compile artifacts
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+compile_commands.json
+Makefile
+build.ninja
+*.ninja
+
+# Local worktree and editor state
+.worktrees/
+.idea/
+.vscode/*
+!.vscode/settings.json
+
+# Temporary logs and runtime outputs
+*.log
+*.tmp
+*.swp
+*.swo
+
