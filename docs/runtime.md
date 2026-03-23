@@ -1,6 +1,6 @@
 # Runtime
 
-这个文件只说明如何构建、如何运行，以及真实链路实测时的临时文件规则。当前状态判断请看 [`docs/当前状态总览.md`](当前状态总览.md)，事实证据请看 [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](baselines/2026-03-23-af-xdp-host-baseline.md)。
+这个文件只说明如何构建、如何运行，以及真实链路实测时的临时文件规则。当前真实链路结论请看 [`docs/当前状态总览.md`](当前状态总览.md)，事实证据请看 [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](baselines/2026-03-23-af-xdp-host-baseline.md)。
 
 ## Build
 
@@ -61,3 +61,4 @@ DEMO_DURATION_SEC=5 \
 - 本文件不判断当前是否已经进入真实 AF_XDP 路径，这个结论由 [`docs/当前状态总览.md`](当前状态总览.md) 统一维护。
 - 临时测量目录只应该出现在 `tempdata/` 下。
 - 提取证据后，应删除对应的临时输出目录。
+- 本文件不重复写 `6 Gbps` 差距结论，统一以 [`docs/当前状态总览.md`](当前状态总览.md) 为准。
