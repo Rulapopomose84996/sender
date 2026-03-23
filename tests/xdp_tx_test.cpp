@@ -1,7 +1,10 @@
 #include <gtest/gtest.h>
 
+#include <cstdio>
+#include <cstdlib>
 #include <queue>
 #include <string>
+#include <sys/wait.h>
 #include <type_traits>
 
 #include "demo/xdp_tx.h"
@@ -35,6 +38,44 @@ class FakeXdpTxBackend : public demo::IXdpTxBackend {
 
   void poll_completions() override { ++poll_calls; }
 };
+
+std::string trim_copy(std::string value) {
+  while (!value.empty() && (value.back() == '\n' || value.back() == '\r' || value.back() == ' ')) {
+    value.pop_back();
+  }
+  while (!value.empty() && (value.front() == '\n' || value.front() == '\r' || value.front() == ' ')) {
+    value.erase(value.begin());
+  }
+  return value;
+}
+
+std::string run_command(const std::string& command, int* exit_code) {
+  FILE* pipe = popen(command.c_str(), "r");
+  if (pipe == nullptr) {
+    *exit_code = -1;
+    return {};
+  }
+
+  std::string output;
+  char buffer[256];
+  while (fgets(buffer, sizeof(buffer), pipe) != nullptr) {
+    output += buffer;
+  }
+
+  const int status = pclose(pipe);
+  if (status == -1) {
+    *exit_code = -1;
+  } else if (WIFEXITED(status)) {
+    *exit_code = WEXITSTATUS(status);
+  } else {
+    *exit_code = -1;
+  }
+  return output;
+}
+
+std::string setup_script_path() {
+  return std::string(SENDER_SOURCE_DIR) + "/scripts/setup_af_xdp.sh";
+}
 
 }  // namespace
 
@@ -180,4 +221,34 @@ TEST(XdpTxTest, SocketIsNotCopyableOrMovable) {
   static_assert(!std::is_copy_assignable_v<demo::XdpTxSocket>);
   static_assert(!std::is_move_constructible_v<demo::XdpTxSocket>);
   static_assert(!std::is_move_assignable_v<demo::XdpTxSocket>);
+}
+
+TEST(XdpTxTest, SetupScriptDecisionSkipsAttachOnKnownNativeDriver) {
+  int exit_code = 0;
+  const std::string command = "bash \"" + setup_script_path() +
+                              "\" --ifname enp1s0f2np2 --decision-only";
+  const std::string output = trim_copy(run_command(command, &exit_code));
+
+  ASSERT_EQ(exit_code, 0);
+  EXPECT_EQ(output, "skip");
+}
+
+TEST(XdpTxTest, SetupScriptDecisionCanForceExplicitSkip) {
+  int exit_code = 0;
+  const std::string command = "bash \"" + setup_script_path() +
+                              "\" --mode skip --decision-only";
+  const std::string output = trim_copy(run_command(command, &exit_code));
+
+  ASSERT_EQ(exit_code, 0);
+  EXPECT_EQ(output, "skip");
+}
+
+TEST(XdpTxTest, SetupScriptDecisionCanForceAttachMode) {
+  int exit_code = 0;
+  const std::string command = "XDP_ATTACH_REQUIRED=1 bash \"" + setup_script_path() +
+                              "\" --decision-only";
+  const std::string output = trim_copy(run_command(command, &exit_code));
+
+  ASSERT_EQ(exit_code, 0);
+  EXPECT_EQ(output, "attach");
 }
