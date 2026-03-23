@@ -1,0 +1,150 @@
+#include "demo/packet_builder.h"
+
+#include <algorithm>
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+
+namespace demo {
+
+namespace {
+
+constexpr std::size_t kEthernetTypeOffset = 12;
+constexpr std::size_t kIpv4Offset = kEthernetHeaderSizeBytes;
+constexpr std::size_t kUdpOffset = kIpv4Offset + kIpv4HeaderSizeBytes;
+constexpr std::size_t kDemoHeaderOffset = kUdpOffset + kUdpHeaderSizeBytes;
+
+void write_u16_be(std::vector<std::byte>& bytes, std::size_t offset,
+                  std::uint16_t value) {
+  bytes[offset] = static_cast<std::byte>((value >> 8) & 0xffu);
+  bytes[offset + 1] = static_cast<std::byte>(value & 0xffu);
+}
+
+void write_u16_le(std::vector<std::byte>& bytes, std::size_t offset,
+                  std::uint16_t value) {
+  bytes[offset] = static_cast<std::byte>(value & 0xffu);
+  bytes[offset + 1] = static_cast<std::byte>((value >> 8) & 0xffu);
+}
+
+void write_u32_le(std::vector<std::byte>& bytes, std::size_t offset,
+                  std::uint32_t value) {
+  bytes[offset] = static_cast<std::byte>(value & 0xffu);
+  bytes[offset + 1] = static_cast<std::byte>((value >> 8) & 0xffu);
+  bytes[offset + 2] = static_cast<std::byte>((value >> 16) & 0xffu);
+  bytes[offset + 3] = static_cast<std::byte>((value >> 24) & 0xffu);
+}
+
+void write_u64_le(std::vector<std::byte>& bytes, std::size_t offset,
+                  std::uint64_t value) {
+  for (std::size_t i = 0; i < 8; ++i) {
+    bytes[offset + i] = static_cast<std::byte>((value >> (8u * i)) & 0xffu);
+  }
+}
+
+void write_octets(std::vector<std::byte>& bytes, std::size_t offset,
+                  const std::array<std::uint8_t, 6>& mac) {
+  for (std::size_t i = 0; i < mac.size(); ++i) {
+    bytes[offset + i] = static_cast<std::byte>(mac[i]);
+  }
+}
+
+void write_octets(std::vector<std::byte>& bytes, std::size_t offset,
+                  const std::array<std::uint8_t, 4>& ip) {
+  for (std::size_t i = 0; i < ip.size(); ++i) {
+    bytes[offset + i] = static_cast<std::byte>(ip[i]);
+  }
+}
+
+void append_demo_header(std::vector<std::byte>& bytes,
+                        const DemoHeader& demo_header) {
+  write_u32_le(bytes, kDemoHeaderOffset + 0, demo_header.magic);
+  write_u16_le(bytes, kDemoHeaderOffset + 4, demo_header.version);
+  write_u16_le(bytes, kDemoHeaderOffset + 6, demo_header.flags);
+  write_u32_le(bytes, kDemoHeaderOffset + 8, demo_header.stream_id);
+  write_u64_le(bytes, kDemoHeaderOffset + 12, demo_header.block_id);
+  write_u32_le(bytes, kDemoHeaderOffset + 20, demo_header.block_bytes);
+  write_u16_le(bytes, kDemoHeaderOffset + 24, demo_header.frag_idx);
+  write_u16_le(bytes, kDemoHeaderOffset + 26, demo_header.frag_count);
+  write_u16_le(bytes, kDemoHeaderOffset + 28, demo_header.frag_payload_bytes);
+  write_u16_le(bytes, kDemoHeaderOffset + 30, demo_header.reserved);
+}
+
+}  // namespace
+
+std::uint16_t ipv4_checksum(std::span<const std::byte> header) {
+  std::uint32_t sum = 0u;
+  const auto* data = header.data();
+  const std::size_t size = header.size();
+
+  for (std::size_t i = 0; i + 1 < size; i += 2) {
+    const std::uint16_t word =
+        (static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(data[i]))
+         << 8) |
+        static_cast<std::uint16_t>(std::to_integer<std::uint8_t>(data[i + 1]));
+    sum += word;
+    sum = (sum & 0xffffu) + (sum >> 16);
+  }
+
+  if ((size % 2u) != 0u) {
+    sum += static_cast<std::uint16_t>(
+        std::to_integer<std::uint8_t>(data[size - 1]) << 8);
+    sum = (sum & 0xffffu) + (sum >> 16);
+  }
+
+  return static_cast<std::uint16_t>(~sum);
+}
+
+SerializedPacket build_packet(const LinkConfig& link,
+                              const DemoHeader& demo_header,
+                              std::span<const std::byte> payload) {
+  SerializedPacket packet{};
+  const std::uint16_t udp_length = static_cast<std::uint16_t>(
+      kUdpHeaderSizeBytes + kDemoHeaderSizeBytes + payload.size());
+  const std::uint16_t ipv4_total_length =
+      static_cast<std::uint16_t>(kIpv4HeaderSizeBytes + udp_length);
+  const std::size_t frame_length =
+      kEthernetHeaderSizeBytes + ipv4_total_length;
+
+  if (ipv4_total_length > 1500u) {
+    throw std::invalid_argument("IPv4 packet exceeds MTU 1500");
+  }
+
+  packet.bytes.resize(frame_length);
+  packet.ipv4_total_length = ipv4_total_length;
+  packet.udp_length = udp_length;
+
+  write_octets(packet.bytes, 0, link.dst_mac);
+  write_octets(packet.bytes, 6, link.src_mac);
+  packet.bytes[kEthernetTypeOffset + 0] = static_cast<std::byte>(0x08u);
+  packet.bytes[kEthernetTypeOffset + 1] = static_cast<std::byte>(0x00u);
+
+  packet.bytes[kIpv4Offset + 0] = static_cast<std::byte>(0x45u);
+  packet.bytes[kIpv4Offset + 1] = static_cast<std::byte>(0x00u);
+  write_u16_be(packet.bytes, kIpv4Offset + 2, ipv4_total_length);
+  write_u16_be(packet.bytes, kIpv4Offset + 4, 0u);
+  write_u16_be(packet.bytes, kIpv4Offset + 6, 0u);
+  packet.bytes[kIpv4Offset + 8] = static_cast<std::byte>(64u);
+  packet.bytes[kIpv4Offset + 9] = static_cast<std::byte>(17u);
+  packet.bytes[kIpv4Offset + 10] = static_cast<std::byte>(0u);
+  packet.bytes[kIpv4Offset + 11] = static_cast<std::byte>(0u);
+  write_octets(packet.bytes, kIpv4Offset + 12, link.src_ip);
+  write_octets(packet.bytes, kIpv4Offset + 16, link.dst_ip);
+
+  const auto checksum = ipv4_checksum(std::span<const std::byte>{
+      packet.bytes.data() + kIpv4Offset, kIpv4HeaderSizeBytes});
+  write_u16_be(packet.bytes, kIpv4Offset + 10, checksum);
+
+  write_u16_be(packet.bytes, kUdpOffset + 0, link.src_port);
+  write_u16_be(packet.bytes, kUdpOffset + 2, link.dst_port);
+  write_u16_be(packet.bytes, kUdpOffset + 4, udp_length);
+  write_u16_be(packet.bytes, kUdpOffset + 6, 0u);
+
+  append_demo_header(packet.bytes, demo_header);
+  std::copy(payload.begin(),
+            payload.end(),
+            packet.bytes.begin() + kDemoHeaderOffset + kDemoHeaderSizeBytes);
+  return packet;
+}
+
+}  // namespace demo
