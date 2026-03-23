@@ -118,6 +118,15 @@ TEST(CliTest, RejectsBlockBytesNotDivisibleByFour) {
                std::invalid_argument);
 }
 
+TEST(CliTest, RejectsWraparoundSizedBlockBytesValue) {
+  auto args = MakeValidArgsWithoutRateTarget();
+  SetOptionValue(args, "--block-bytes", "4296217296");
+  auto argv = ToArgv(args);
+
+  EXPECT_THROW(static_cast<void>(demo::parse_args(static_cast<int>(argv.size()), argv.data())),
+               std::invalid_argument);
+}
+
 TEST(CliTest, DefaultsToBestEffortModeWithoutRateTarget) {
   auto args = MakeValidArgsWithoutRateTarget();
   auto argv = ToArgv(args);

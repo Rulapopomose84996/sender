@@ -160,7 +160,11 @@ RuntimeOptions parse_args(int argc, char** argv) {
       options.dst_port = static_cast<std::uint16_t>(parsed);
       have_dst_port = true;
     } else if (flag == "--block-bytes") {
-      options.block_bytes = static_cast<std::uint32_t>(parse_unsigned(value, "--block-bytes"));
+      const auto parsed = parse_unsigned(value, "--block-bytes");
+      if (parsed == 0u || parsed > kMaxBlockBytes) {
+        throw std::invalid_argument("--block-bytes must be between 1 and the configured upper bound");
+      }
+      options.block_bytes = static_cast<std::uint32_t>(parsed);
       have_block_bytes = true;
     } else if (flag == "--blocks-per-burst") {
       options.blocks_per_burst =
@@ -200,9 +204,6 @@ RuntimeOptions parse_args(int argc, char** argv) {
 
   if (options.ifname.empty()) {
     throw std::invalid_argument("--ifname must not be empty");
-  }
-  if (options.block_bytes == 0u || options.block_bytes > kMaxBlockBytes) {
-    throw std::invalid_argument("--block-bytes must be between 1 and the configured upper bound");
   }
   if ((options.block_bytes % kIqSampleBytes) != 0u) {
     throw std::invalid_argument("--block-bytes must be a multiple of four");
