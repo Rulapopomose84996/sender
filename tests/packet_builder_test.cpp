@@ -35,6 +35,12 @@ demo::DemoHeader MakeDemoHeader(std::uint16_t frag_count,
   return header;
 }
 
+demo::DemoHeader MakeMismatchedDemoHeader(std::uint16_t frag_payload_bytes) {
+  auto header = MakeDemoHeader(1u, frag_payload_bytes);
+  header.frag_payload_bytes = static_cast<std::uint16_t>(frag_payload_bytes + 1u);
+  return header;
+}
+
 std::array<std::byte, demo::kIpv4HeaderSizeBytes> ExtractIpv4Header(
     const demo::SerializedPacket& packet) {
   std::array<std::byte, demo::kIpv4HeaderSizeBytes> header{};
@@ -95,6 +101,26 @@ TEST(PacketBuilderTest, MaxFragmentLengthStaysWithinIpv4Mtu) {
   EXPECT_LE(packet.ipv4_total_length, 1500u);
   EXPECT_EQ(packet.ipv4_total_length, 1500u);
   EXPECT_EQ(packet.bytes.size(), 1514u);
+}
+
+TEST(PacketBuilderTest, RejectsOversizedPayload) {
+  std::vector<std::byte> payload(1441u, std::byte{0xA5});
+
+  EXPECT_THROW(
+      static_cast<void>(demo::build_packet(MakeLinkConfig(),
+                                           MakeDemoHeader(1u, 1441u),
+                                           payload)),
+      std::invalid_argument);
+}
+
+TEST(PacketBuilderTest, RejectsMismatchedDemoHeaderPayloadLength) {
+  std::vector<std::byte> payload(4u, std::byte{0xde});
+
+  EXPECT_THROW(
+      static_cast<void>(demo::build_packet(MakeLinkConfig(),
+                                           MakeMismatchedDemoHeader(4u),
+                                           payload)),
+      std::invalid_argument);
 }
 
 TEST(PacketBuilderTest, KnownFragmentMatchesGoldenBytes) {

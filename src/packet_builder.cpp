@@ -99,16 +99,27 @@ SerializedPacket build_packet(const LinkConfig& link,
                               const DemoHeader& demo_header,
                               std::span<const std::byte> payload) {
   SerializedPacket packet{};
-  const std::uint16_t udp_length = static_cast<std::uint16_t>(
-      kUdpHeaderSizeBytes + kDemoHeaderSizeBytes + payload.size());
-  const std::uint16_t ipv4_total_length =
-      static_cast<std::uint16_t>(kIpv4HeaderSizeBytes + udp_length);
-  const std::size_t frame_length =
-      kEthernetHeaderSizeBytes + ipv4_total_length;
+  const std::size_t payload_size = payload.size();
+  const std::size_t udp_length_wide =
+      kUdpHeaderSizeBytes + kDemoHeaderSizeBytes + payload_size;
+  const std::size_t ipv4_total_length_wide =
+      kIpv4HeaderSizeBytes + udp_length_wide;
+  const std::size_t frame_length_wide =
+      kEthernetHeaderSizeBytes + ipv4_total_length_wide;
 
-  if (ipv4_total_length > 1500u) {
+  if (demo_header.frag_payload_bytes != payload_size) {
+    throw std::invalid_argument(
+        "DemoHeader.frag_payload_bytes must match payload size");
+  }
+
+  if (ipv4_total_length_wide > 1500u) {
     throw std::invalid_argument("IPv4 packet exceeds MTU 1500");
   }
+
+  const auto udp_length = static_cast<std::uint16_t>(udp_length_wide);
+  const auto ipv4_total_length =
+      static_cast<std::uint16_t>(ipv4_total_length_wide);
+  const auto frame_length = frame_length_wide;
 
   packet.bytes.resize(frame_length);
   packet.ipv4_total_length = ipv4_total_length;
