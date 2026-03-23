@@ -1,10 +1,73 @@
 #include <gtest/gtest.h>
-#include <stdexcept>
+
+#include <algorithm>
+#include <cstddef>
 #include <limits>
+#include <span>
+#include <stdexcept>
+#include <vector>
 
 #include "demo/cli.h"
+#include "demo/iq_generator.h"
+#include "demo/packet_builder.h"
 #include "demo/protocol.h"
 #include "demo/stats.h"
+#include "reassembly_fixture.h"
+
+namespace {
+
+constexpr std::size_t kReassemblyBlockBytes = 2884u;
+
+demo::LinkConfig MakeLinkConfig() {
+  return demo::LinkConfig{
+      .src_mac = {0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x01u},
+      .dst_mac = {0x02u, 0x00u, 0x00u, 0x00u, 0x00u, 0x02u},
+      .src_ip = {192u, 0u, 2u, 1u},
+      .dst_ip = {198u, 51u, 100u, 2u},
+      .src_port = 4000u,
+      .dst_port = 5000u,
+  };
+}
+
+std::vector<demo::SerializedPacket> BuildPacketsForBlock(
+    const std::vector<std::byte>& block) {
+  const auto fragment_plan = demo::plan_fragments(
+      static_cast<std::uint32_t>(block.size()));
+  std::vector<demo::SerializedPacket> packets;
+  packets.reserve(fragment_plan.fragment_count);
+
+  for (std::uint32_t frag_idx = 0; frag_idx < fragment_plan.fragment_count;
+       ++frag_idx) {
+    const bool is_tail_fragment =
+        (frag_idx + 1u) == fragment_plan.fragment_count;
+    const std::size_t frag_payload_bytes =
+        is_tail_fragment ? static_cast<std::size_t>(fragment_plan.tail_fragment_bytes)
+                         : demo::kMaximumFragmentPayloadBytes;
+    const std::size_t frag_offset =
+        static_cast<std::size_t>(frag_idx) * demo::kMaximumFragmentPayloadBytes;
+
+    const demo::DemoHeader header{
+        .magic = demo::kDemoHeaderMagic,
+        .version = demo::kDemoHeaderVersion,
+        .flags = demo::fragment_flags(frag_idx, fragment_plan.fragment_count),
+        .stream_id = 0u,
+        .block_id = 0x0102030405060708ull,
+        .block_bytes = static_cast<std::uint32_t>(block.size()),
+        .frag_idx = static_cast<std::uint16_t>(frag_idx),
+        .frag_count = static_cast<std::uint16_t>(fragment_plan.fragment_count),
+        .frag_payload_bytes = static_cast<std::uint16_t>(frag_payload_bytes),
+        .reserved = demo::kDemoHeaderReserved,
+    };
+
+    const auto payload = std::span<const std::byte>{
+        block.data() + frag_offset, frag_payload_bytes};
+    packets.push_back(demo::build_packet(MakeLinkConfig(), header, payload));
+  }
+
+  return packets;
+}
+
+}  // namespace
 
 TEST(ProtocolTest, BlockSizeMustBeMultipleOfFour) {
   EXPECT_TRUE(demo::is_block_size_multiple_of_four(4096u));
@@ -109,4 +172,58 @@ TEST(ProtocolTest, TargetGbpsBurstIntervalClampsToNanosecondsMax) {
 
   EXPECT_EQ(demo::target_interval_for_burst(options, burst),
             std::chrono::nanoseconds::max());
+}
+
+TEST(ProtocolTest, ReassemblesAllFragmentsIntoOriginalBlock) {
+  const auto block = demo::generate_iq_block(kReassemblyBlockBytes);
+  const auto packets = BuildPacketsForBlock(block);
+  demo::test_support::FragmentReassemblyFixture reassembler{};
+
+  for (const auto& packet : packets) {
+    EXPECT_TRUE(reassembler.append_packet(packet));
+  }
+
+  const auto assembled = reassembler.finish();
+  ASSERT_TRUE(assembled.has_value());
+  EXPECT_EQ(*assembled, block);
+}
+
+TEST(ProtocolTest, MissingFragmentProducesIncompleteResult) {
+  const auto block = demo::generate_iq_block(kReassemblyBlockBytes);
+  const auto packets = BuildPacketsForBlock(block);
+  demo::test_support::FragmentReassemblyFixture reassembler{};
+
+  for (std::size_t i = 0; i < packets.size(); ++i) {
+    if (i == 1u) {
+      continue;
+    }
+    EXPECT_TRUE(reassembler.append_packet(packets[i]));
+  }
+
+  EXPECT_FALSE(reassembler.finish().has_value());
+}
+
+TEST(ProtocolTest, DuplicateFragmentIsRejected) {
+  const auto block = demo::generate_iq_block(kReassemblyBlockBytes);
+  const auto packets = BuildPacketsForBlock(block);
+  demo::test_support::FragmentReassemblyFixture reassembler{};
+
+  ASSERT_FALSE(packets.empty());
+  EXPECT_TRUE(reassembler.append_packet(packets.front()));
+  EXPECT_FALSE(reassembler.append_packet(packets.front()));
+}
+
+TEST(ProtocolTest, OutOfOrderArrivalStillReassemblesTheOriginalBlock) {
+  const auto block = demo::generate_iq_block(kReassemblyBlockBytes);
+  auto packets = BuildPacketsForBlock(block);
+  std::reverse(packets.begin(), packets.end());
+
+  demo::test_support::FragmentReassemblyFixture reassembler{};
+  for (const auto& packet : packets) {
+    EXPECT_TRUE(reassembler.append_packet(packet));
+  }
+
+  const auto assembled = reassembler.finish();
+  ASSERT_TRUE(assembled.has_value());
+  EXPECT_EQ(*assembled, block);
 }

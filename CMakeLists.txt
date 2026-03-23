@@ -87,6 +87,7 @@ if(BUILD_TESTING)
     tests/iq_generator_test.cpp
     tests/cli_test.cpp
     tests/xdp_tx_test.cpp
+    tests/reassembly_fixture.cpp
     src/protocol.cpp
     src/iq_generator.cpp
     src/packet_builder.cpp
