@@ -15,8 +15,21 @@ add_library(sender_options INTERFACE)
 target_compile_features(sender_options INTERFACE cxx_std_20)
 target_include_directories(sender_options INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/include")
 
+add_executable(demo_sender
+  src/main.cpp
+  src/cli.cpp
+  src/protocol.cpp
+  src/iq_generator.cpp
+  src/packet_builder.cpp
+  src/stats.cpp
+  src/xdp_tx.cpp
+)
+target_link_libraries(demo_sender PRIVATE sender_options)
+sender_apply_warnings(demo_sender)
+
 add_custom_target(sender_demo
-  COMMENT "Placeholder demo target; real demo sources arrive in a later task"
+  DEPENDS demo_sender
+  COMMENT "Convenience target for the sender demo"
 )
 
 option(SENDER_BUILD_XDP_PROG "Build the minimal XDP attach program" ON)
