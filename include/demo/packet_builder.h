@@ -30,10 +30,35 @@ struct SerializedPacket {
   std::uint16_t udp_length = 0;
 };
 
+struct PacketWriteResult {
+  std::size_t frame_length = 0;
+  std::uint16_t ipv4_total_length = 0;
+  std::uint16_t udp_length = 0;
+};
+
+struct PacketTemplate {
+  std::array<std::byte, 1514u> bytes{};
+  std::uint32_t stream_id = 0;
+  std::uint32_t block_bytes = 0;
+  std::uint16_t frag_count = 0;
+};
+
 [[nodiscard]] std::uint16_t ipv4_checksum(std::span<const std::byte> header);
 
 [[nodiscard]] SerializedPacket build_packet(const LinkConfig& link,
                                             const DemoHeader& demo_header,
                                             std::span<const std::byte> payload);
+
+[[nodiscard]] PacketWriteResult build_packet_inplace(std::span<std::byte> storage,
+                                                     const LinkConfig& link,
+                                                     const DemoHeader& demo_header,
+                                                     std::span<const std::byte> payload);
+
+[[nodiscard]] PacketTemplate make_packet_template(const LinkConfig& link,
+                                                  const DemoHeader& demo_header);
+
+[[nodiscard]] PacketWriteResult build_packet_from_template(PacketTemplate& packet_template,
+                                                           const DemoHeader& demo_header,
+                                                           std::span<const std::byte> payload);
 
 }  // namespace demo

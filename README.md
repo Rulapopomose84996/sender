@@ -6,8 +6,9 @@
 
 1. 先看 [`docs/当前状态总览.md`](docs/当前状态总览.md)，了解当前状态、限制和下一步执行入口。
 2. 再看 [`docs/runtime.md`](docs/runtime.md)，了解构建和运行方式。
-3. 需要事实证据时，查看 [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](docs/baselines/2026-03-23-af-xdp-host-baseline.md)。
-4. 需要追溯历史整理过程时，查看 [`docs/归档/阶段执行归档-2026-03-23.md`](docs/归档/阶段执行归档-2026-03-23.md)。
+3. 需要确认当前 sender 默认版本时，查看 [`docs/发送端默认实现说明.md`](docs/发送端默认实现说明.md)。
+4. 需要事实证据时，查看 [`docs/baselines/环境硬件工具基线.md`](docs/baselines/环境硬件工具基线.md)。
+5. 需要追溯历史整理过程时，查看 [`docs/归档/阶段执行归档-2026-03-23.md`](docs/归档/阶段执行归档-2026-03-23.md)。
 
 ## 项目概览
 

@@ -16,7 +16,7 @@ cmake --build build
 当前仓库已经验证的是单口运行路径：
 
 ```bash
-DEMO_IFNAME=enp1s0f2np2 \
+DEMO_IFNAME=sender0 \
 DEMO_XDP_BACKEND=real \
 DEMO_DURATION_SEC=5 \
 ./scripts/run_demo.sh
@@ -38,27 +38,79 @@ DEMO_XDP_BACKEND=mock ./scripts/run_demo.sh
 
 但 `auto` / `mock` 不作为真实性能证据。
 
-## 下一阶段运行边界
+## 三口运行入口
 
-下一阶段目标是三口并行齐发、每口 `6 Gbps`，且另一端连接服务器。这里先明确边界：
+当前仓库已经具备三口单进程运行入口：
 
-- 当前 runtime 文档只沉淀了单口已验证命令
-- 三口并发命令模板、端口映射、CPU 绑核和统计拆分还未冻结
+```bash
+DEMO_XDP_BACKEND=mock \
+DEMO_DURATION_SEC=30 \
+./scripts/run_demo_multi.sh
+```
+
+真实链路运行时可切到：
+
+```bash
+DEMO_XDP_BACKEND=real \
+DEMO_DURATION_SEC=30 \
+./scripts/run_demo_multi.sh
+```
+
+当前三口脚本默认使用：
+
+- `sender0` / `sender1` / `sender2`
+- 每口 `queue-id=0`
+- 每口 `target-gbps=6`
+- 每口独立 `src/dst mac`
+- 每口独立 `src/dst ip`
+- 每口独立 `src/dst port`
+
+当前主工作区推荐采用的 sender 默认实现说明见 [`docs/发送端默认实现说明.md`](发送端默认实现说明.md)。
+
+如需覆盖，可用环境变量：
+
+- `DEMO_PORT0_IFNAME`、`DEMO_PORT1_IFNAME`、`DEMO_PORT2_IFNAME`
+- `DEMO_PORT0_CPU`、`DEMO_PORT1_CPU`、`DEMO_PORT2_CPU`
+- `DEMO_PORT0_TARGET_GBPS`、`DEMO_PORT1_TARGET_GBPS`、`DEMO_PORT2_TARGET_GBPS`
+- `DEMO_PORT0_SRC_IP` / `DST_IP` / `SRC_MAC` / `DST_MAC` / `SRC_PORT` / `DST_PORT`
+- 其余两个口同理
+
+## 三口运行边界
+
+下一阶段目标是三口并行齐发、每口 `6 Gbps`，且另一端连接服务器。当前边界明确为：
+
+- 三口主线已固定为单进程三线程
+- 周期性运行日志采用 `30s` 心跳
+- 退出时输出每口 final summary 与总 aggregate summary
 - 首轮多口测试先看发送段性能，不先承诺接收端应用处理结论
+- 接收端联调和接收端应用适配不属于当前完成定义
 
-因此，下一阶段会先补齐：
+## 当前本机三口候选口
 
-- 三口并发运行模型
-- 每口独立统计字段
-- 与服务器对接的真实链路命令模板
-- 多口测试时的日志和证据提取规则
+截至 `2026-03-25`，本机已确认的三口候选发送接口为：
+
+- `sender0` -> `172.20.11.11/24`
+- `sender1` -> `172.20.12.12/24`
+- `sender2` -> `172.20.13.13/24`
+
+备用口：
+
+- `sender3` -> `172.20.14.14/24`，当前 `NO-CARRIER`
+
+更完整的本机设置证据见 [`docs/baselines/2026-03-25-three-port-link-baseline.md`](baselines/2026-03-25-three-port-link-baseline.md)。
+
+因此，当前还需继续补齐的是：
+
+- 与服务器对接的最终真实链路参数冻结
+- 三口真实链路压测证据
+- 若三口 `6 Gbps` 不稳定时的瓶颈定位与下一轮优化策略
 
 ## 预检查
 
 如需先确认接口 attach 决策，可运行：
 
 ```bash
-./scripts/setup_af_xdp.sh --ifname enp1s0f2np2 --decision-only
+./scripts/setup_af_xdp.sh --ifname sender0 --decision-only
 ```
 
 多口阶段开始后，应对每个目标口分别执行同类预检查。
@@ -67,4 +119,5 @@ DEMO_XDP_BACKEND=mock ./scripts/run_demo.sh
 
 - `DEMO_DURATION_SEC` 当前仍按 `<= 5` 秒约束理解
 - `DEMO_XDP_BACKEND` 支持 `auto`、`real`、`mock`
-- 单口阶段证据与事实请看 [`docs/baselines/2026-03-23-af-xdp-host-baseline.md`](baselines/2026-03-23-af-xdp-host-baseline.md)
+- 三口模式下 `stats_interval_ms` 最小为 `30000`
+- 单口阶段证据与事实请看 [`docs/baselines/环境硬件工具基线.md`](baselines/环境硬件工具基线.md)

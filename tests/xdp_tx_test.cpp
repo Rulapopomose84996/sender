@@ -10,6 +10,7 @@
 #include <type_traits>
 
 #include "demo/xdp_tx.h"
+#include "demo/stats.h"
 
 namespace {
 
@@ -83,6 +84,10 @@ std::string run_command(const std::string& command, int* exit_code) {
 
 std::string setup_script_path() {
   return std::string(SENDER_SOURCE_DIR) + "/scripts/setup_af_xdp.sh";
+}
+
+std::string demo_sender_binary_path() {
+  return std::string(SENDER_BINARY_PATH);
 }
 
 }  // namespace
@@ -163,6 +168,43 @@ TEST(XdpTxTest, IncrementsBackpressureWhenNoFreeFrame) {
   EXPECT_EQ(result.socket->submit(std::span<const std::byte>{}),
             demo::XdpTxSubmitOutcome::kNoFreeFrame);
   EXPECT_EQ(result.socket->counters().tx_backpressure, 1u);
+}
+
+TEST(XdpTxTest, SubmitBatchPolicyPollsAfterSuccessThreshold) {
+  demo::SubmitBatchState state{};
+
+  for (std::uint32_t i = 0; i < demo::kSubmitBatchThreshold - 1u; ++i) {
+    EXPECT_FALSE(demo::should_poll_after_submit(state, demo::XdpTxSubmitOutcome::kSubmitted));
+  }
+
+  EXPECT_TRUE(demo::should_poll_after_submit(state, demo::XdpTxSubmitOutcome::kSubmitted));
+}
+
+TEST(XdpTxTest, SubmitBatchPolicyPollsAfterFailureThreshold) {
+  demo::SubmitBatchState state{};
+
+  for (std::uint32_t i = 0; i < demo::kFailurePollThreshold - 1u; ++i) {
+    EXPECT_FALSE(
+        demo::should_poll_after_submit(state, demo::XdpTxSubmitOutcome::kTxRingExhausted));
+  }
+
+  EXPECT_TRUE(
+      demo::should_poll_after_submit(state, demo::XdpTxSubmitOutcome::kTxRingExhausted));
+}
+
+TEST(XdpTxTest, SubmitBatchPolicyResetsAfterPollCompleted) {
+  demo::SubmitBatchState state{};
+
+  EXPECT_FALSE(demo::should_poll_after_submit(state, demo::XdpTxSubmitOutcome::kSubmitted));
+  EXPECT_FALSE(
+      demo::should_poll_after_submit(state, demo::XdpTxSubmitOutcome::kNoFreeFrame));
+  EXPECT_TRUE(demo::should_poll_at_burst_end(state));
+
+  demo::note_poll_completed(state);
+
+  EXPECT_EQ(state.submits_since_poll, 0u);
+  EXPECT_EQ(state.consecutive_failures, 0u);
+  EXPECT_FALSE(demo::should_poll_at_burst_end(state));
 }
 
 TEST(XdpTxTest, DistinctSubmitOutcomesAreObservable) {
@@ -300,4 +342,77 @@ TEST(XdpTxTest, SetupScriptEmitsPreflightSummaryWithoutDecisionOnly) {
   ASSERT_EQ(exit_code, 0);
   EXPECT_NE(output.find("setup_af_xdp: preflight interface=lo"), std::string::npos);
   EXPECT_NE(output.find("setup_af_xdp: driver=i40e"), std::string::npos);
+}
+
+TEST(XdpTxTest, AggregatesPerPortFinalSummariesIntoProcessSummary) {
+  const std::array<demo::PortFinalSummary, 3> summaries{{
+      demo::PortFinalSummary{
+          .port_index = 0u,
+          .ifname = "sender0",
+          .elapsed = std::chrono::seconds{5},
+          .packet_count = 100u,
+          .wire_bytes = 375'000'000u,
+          .tx_errors = 1u,
+          .backpressure = 2u,
+          .status = demo::PortExecutionStatus::kOk,
+      },
+      demo::PortFinalSummary{
+          .port_index = 1u,
+          .ifname = "sender1",
+          .elapsed = std::chrono::seconds{5},
+          .packet_count = 200u,
+          .wire_bytes = 375'000'000u,
+          .tx_errors = 3u,
+          .backpressure = 4u,
+          .status = demo::PortExecutionStatus::kOk,
+      },
+      demo::PortFinalSummary{
+          .port_index = 2u,
+          .ifname = "sender2",
+          .elapsed = std::chrono::seconds{5},
+          .packet_count = 300u,
+          .wire_bytes = 375'000'000u,
+          .tx_errors = 5u,
+          .backpressure = 6u,
+          .status = demo::PortExecutionStatus::kDegraded,
+      },
+  }};
+
+  const auto aggregate = demo::aggregate_final_summary(summaries);
+
+  EXPECT_EQ(aggregate.port_count, 3u);
+  EXPECT_EQ(aggregate.packet_count, 600u);
+  EXPECT_EQ(aggregate.wire_bytes, 1'125'000'000u);
+  EXPECT_EQ(aggregate.tx_errors, 9u);
+  EXPECT_EQ(aggregate.backpressure, 12u);
+  EXPECT_DOUBLE_EQ(aggregate.avg_gbps, 1.8);
+  EXPECT_EQ(aggregate.status, demo::PortExecutionStatus::kDegraded);
+}
+
+TEST(XdpTxTest, MockMultiPortRunEmitsPerPortAndAggregateFinalSummaries) {
+  int exit_code = 0;
+  const std::string command =
+      "DEMO_XDP_BACKEND=mock \"" + demo_sender_binary_path() + "\" "
+      "--multi-port "
+      "--port0-ifname sender0 --port0-queue-id 0 "
+      "--port0-src-mac 02:00:00:00:00:11 --port0-dst-mac 02:00:00:00:00:21 "
+      "--port0-src-ip 172.20.11.11 --port0-dst-ip 172.20.11.100 "
+      "--port0-src-port 4010 --port0-dst-port 5010 --port0-cpu 0 --port0-target-gbps 6 "
+      "--port1-ifname sender1 --port1-queue-id 0 "
+      "--port1-src-mac 02:00:00:00:00:12 --port1-dst-mac 02:00:00:00:00:22 "
+      "--port1-src-ip 172.20.12.12 --port1-dst-ip 172.20.12.100 "
+      "--port1-src-port 4011 --port1-dst-port 5011 --port1-cpu 1 --port1-target-gbps 6 "
+      "--port2-ifname sender2 --port2-queue-id 0 "
+      "--port2-src-mac 02:00:00:00:00:13 --port2-dst-mac 02:00:00:00:00:23 "
+      "--port2-src-ip 172.20.13.13 --port2-dst-ip 172.20.13.100 "
+      "--port2-src-port 4012 --port2-dst-port 5012 --port2-cpu 2 --port2-target-gbps 6 "
+      "--block-bytes 4096 --blocks-per-burst 1 --burst-size 8 "
+      "--duration-sec 1 --stats-interval-ms 30000 --pattern counter 2>&1";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("kind=final port=0 ifname=sender0"), std::string::npos) << output;
+  EXPECT_NE(output.find("kind=final port=1 ifname=sender1"), std::string::npos) << output;
+  EXPECT_NE(output.find("kind=final port=2 ifname=sender2"), std::string::npos) << output;
+  EXPECT_NE(output.find("kind=aggregate ports=3"), std::string::npos) << output;
 }

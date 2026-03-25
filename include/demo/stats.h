@@ -3,6 +3,8 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <string>
 
 #include "demo/cli.h"
 #include "demo/packet_builder.h"
@@ -41,5 +43,45 @@ class StatsCollector {
   std::uint64_t wire_bytes_ = 0;
   std::uint64_t tx_errors_ = 0;
 };
+
+enum class PortExecutionStatus {
+  kOk,
+  kDegraded,
+  kFailed,
+};
+
+struct PortHeartbeatSnapshot {
+  std::uint32_t port_index = 0;
+  std::string ifname;
+  std::uint32_t cpu = 0;
+  double avg_gbps = 0.0;
+  std::uint64_t tx_errors = 0;
+  std::uint64_t backpressure = 0;
+  PortExecutionStatus status = PortExecutionStatus::kOk;
+};
+
+struct PortFinalSummary {
+  std::uint32_t port_index = 0;
+  std::string ifname;
+  std::chrono::nanoseconds elapsed{};
+  std::uint64_t packet_count = 0;
+  std::uint64_t wire_bytes = 0;
+  std::uint64_t tx_errors = 0;
+  std::uint64_t backpressure = 0;
+  PortExecutionStatus status = PortExecutionStatus::kOk;
+};
+
+struct AggregateFinalSummary {
+  std::uint32_t port_count = 0;
+  std::uint64_t packet_count = 0;
+  std::uint64_t wire_bytes = 0;
+  std::uint64_t tx_errors = 0;
+  std::uint64_t backpressure = 0;
+  double avg_gbps = 0.0;
+  PortExecutionStatus status = PortExecutionStatus::kOk;
+};
+
+[[nodiscard]] AggregateFinalSummary aggregate_final_summary(
+    std::span<const PortFinalSummary> summaries);
 
 }  // namespace demo

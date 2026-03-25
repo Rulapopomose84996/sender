@@ -449,6 +449,34 @@ class AfXdpTxBackend final : public IXdpTxBackend {
 
 }  // namespace
 
+bool should_poll_after_submit(SubmitBatchState& state,
+                              XdpTxSubmitOutcome outcome,
+                              std::uint32_t submit_batch_threshold,
+                              std::uint32_t failure_poll_threshold) noexcept {
+  switch (outcome) {
+    case XdpTxSubmitOutcome::kSubmitted:
+      ++state.submits_since_poll;
+      state.consecutive_failures = 0u;
+      return state.submits_since_poll >= submit_batch_threshold;
+    case XdpTxSubmitOutcome::kTxRingExhausted:
+    case XdpTxSubmitOutcome::kNoFreeFrame:
+      ++state.consecutive_failures;
+      return state.consecutive_failures >= failure_poll_threshold;
+    case XdpTxSubmitOutcome::kClosed:
+      return false;
+  }
+  return false;
+}
+
+bool should_poll_at_burst_end(const SubmitBatchState& state) noexcept {
+  return state.submits_since_poll > 0u || state.consecutive_failures > 0u;
+}
+
+void note_poll_completed(SubmitBatchState& state) noexcept {
+  state.submits_since_poll = 0u;
+  state.consecutive_failures = 0u;
+}
+
 XdpTxSocket::XdpTxSocket(XdpTxConfig config, XdpTxMode mode, IXdpTxBackend* backend)
     : config_(std::move(config)), mode_(mode), backend_(backend) {}
 

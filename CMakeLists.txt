@@ -23,6 +23,7 @@ add_executable(demo_sender
   src/packet_builder.cpp
   src/stats.cpp
   src/xdp_tx.cpp
+  src/tx_batch.cpp
 )
 target_link_libraries(demo_sender PRIVATE sender_options)
 sender_apply_warnings(demo_sender)
@@ -94,12 +95,14 @@ if(BUILD_TESTING)
     src/stats.cpp
     src/cli.cpp
     src/xdp_tx.cpp
+    src/tx_batch.cpp
   )
 
   target_link_libraries(demo_tests PRIVATE sender_options GTest::gtest_main)
   sender_apply_warnings(demo_tests)
   target_compile_definitions(demo_tests PRIVATE
     SENDER_SOURCE_DIR="${CMAKE_CURRENT_SOURCE_DIR}"
+    SENDER_BINARY_PATH="${CMAKE_CURRENT_BINARY_DIR}/demo_sender"
   )
 
   gtest_discover_tests(demo_tests DISCOVERY_TIMEOUT 30)

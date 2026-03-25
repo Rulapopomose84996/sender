@@ -30,6 +30,17 @@ namespace {
 
 }  // namespace
 
+PortExecutionStatus combine_status(PortExecutionStatus lhs,
+                                   PortExecutionStatus rhs) noexcept {
+  if (lhs == PortExecutionStatus::kFailed || rhs == PortExecutionStatus::kFailed) {
+    return PortExecutionStatus::kFailed;
+  }
+  if (lhs == PortExecutionStatus::kDegraded || rhs == PortExecutionStatus::kDegraded) {
+    return PortExecutionStatus::kDegraded;
+  }
+  return PortExecutionStatus::kOk;
+}
+
 void BurstAccounting::observe_wire_bytes(std::size_t bytes) noexcept {
   ++packet_count;
   wire_bytes += bytes;
@@ -96,6 +107,32 @@ std::uint64_t StatsCollector::wire_bytes() const noexcept {
 
 std::uint64_t StatsCollector::tx_errors() const noexcept {
   return tx_errors_;
+}
+
+AggregateFinalSummary aggregate_final_summary(
+    std::span<const PortFinalSummary> summaries) {
+  AggregateFinalSummary aggregate{};
+  std::chrono::nanoseconds longest_elapsed{0};
+  aggregate.port_count = static_cast<std::uint32_t>(summaries.size());
+
+  for (const auto& summary : summaries) {
+    aggregate.packet_count += summary.packet_count;
+    aggregate.wire_bytes += summary.wire_bytes;
+    aggregate.tx_errors += summary.tx_errors;
+    aggregate.backpressure += summary.backpressure;
+    aggregate.status = combine_status(aggregate.status, summary.status);
+    if (summary.elapsed > longest_elapsed) {
+      longest_elapsed = summary.elapsed;
+    }
+  }
+
+  if (longest_elapsed.count() > 0) {
+    aggregate.avg_gbps =
+        static_cast<double>(aggregate.wire_bytes) * 8.0 /
+        static_cast<double>(longest_elapsed.count());
+  }
+
+  return aggregate;
 }
 
 }  // namespace demo

@@ -44,6 +44,14 @@ struct XdpTxCounters {
   std::size_t tx_backpressure = 0;
 };
 
+inline constexpr std::uint32_t kSubmitBatchThreshold = 32u;
+inline constexpr std::uint32_t kFailurePollThreshold = 4u;
+
+struct SubmitBatchState {
+  std::uint32_t submits_since_poll = 0u;
+  std::uint32_t consecutive_failures = 0u;
+};
+
 class IXdpTxBackend {
  public:
   virtual ~IXdpTxBackend() = default;
@@ -94,6 +102,14 @@ class XdpTxSocket {
 };
 
 [[nodiscard]] std::unique_ptr<IXdpTxBackend> make_af_xdp_tx_backend();
+[[nodiscard]] bool should_poll_after_submit(SubmitBatchState& state,
+                                            XdpTxSubmitOutcome outcome,
+                                            std::uint32_t submit_batch_threshold =
+                                                kSubmitBatchThreshold,
+                                            std::uint32_t failure_poll_threshold =
+                                                kFailurePollThreshold) noexcept;
+[[nodiscard]] bool should_poll_at_burst_end(const SubmitBatchState& state) noexcept;
+void note_poll_completed(SubmitBatchState& state) noexcept;
 
 inline bool can_use_xdp_tx(const XdpTxConfig& config) {
   return config.umem_frame_size_bytes == kXdpUmemFrameSizeBytes &&

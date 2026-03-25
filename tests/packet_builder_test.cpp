@@ -218,3 +218,95 @@ TEST(PacketBuilderTest, MixedFullAndTailFragmentBurstAccounting) {
   EXPECT_EQ(burst.packet_count, 32u);
   EXPECT_EQ(burst.wire_bytes, expected_wire_bytes);
 }
+
+TEST(PacketBuilderTest, BuildPacketInplaceMatchesSerializedPacketBytes) {
+  std::vector<std::byte> payload(1440u, std::byte{0xa5});
+  const auto expected = demo::build_packet(MakeLinkConfig(),
+                                           MakeDemoHeader(1u, 1440u),
+                                           payload);
+
+  std::array<std::byte, 1514u> storage{};
+  const auto actual = demo::build_packet_inplace(storage,
+                                                 MakeLinkConfig(),
+                                                 MakeDemoHeader(1u, 1440u),
+                                                 payload);
+
+  ASSERT_EQ(actual.frame_length, expected.bytes.size());
+  EXPECT_EQ(actual.ipv4_total_length, expected.ipv4_total_length);
+  EXPECT_EQ(actual.udp_length, expected.udp_length);
+  EXPECT_TRUE(std::equal(storage.begin(),
+                         storage.begin() + static_cast<std::ptrdiff_t>(actual.frame_length),
+                         expected.bytes.begin(),
+                         expected.bytes.end()));
+}
+
+TEST(PacketBuilderTest, BuildPacketInplaceRejectsTooSmallBuffer) {
+  std::vector<std::byte> payload(1440u, std::byte{0xa5});
+  std::array<std::byte, 100u> storage{};
+
+  EXPECT_THROW(
+      static_cast<void>(demo::build_packet_inplace(storage,
+                                                   MakeLinkConfig(),
+                                                   MakeDemoHeader(1u, 1440u),
+                                                   payload)),
+      std::invalid_argument);
+}
+
+TEST(PacketBuilderTest, PacketTemplateMatchesSerializedPacketAcrossFragments) {
+  auto base_header = MakeDemoHeader(3u, 1440u);
+  base_header.block_bytes = 3200u;
+  const auto packet_template = demo::make_packet_template(MakeLinkConfig(), base_header);
+
+  auto first_header = base_header;
+  first_header.flags = demo::fragment_flags(0u, 3u);
+  first_header.frag_idx = 0u;
+  first_header.frag_payload_bytes = 1440u;
+  std::vector<std::byte> first_payload(1440u, std::byte{0xa5});
+
+  auto last_header = base_header;
+  last_header.flags = demo::fragment_flags(2u, 3u);
+  last_header.frag_idx = 2u;
+  last_header.frag_payload_bytes = 320u;
+  std::vector<std::byte> last_payload(320u, std::byte{0x5a});
+
+  auto first_template = packet_template;
+  const auto first_actual =
+      demo::build_packet_from_template(first_template, first_header, first_payload);
+  const auto first_expected =
+      demo::build_packet(MakeLinkConfig(), first_header, first_payload);
+
+  ASSERT_EQ(first_actual.frame_length, first_expected.bytes.size());
+  EXPECT_TRUE(std::equal(first_template.bytes.begin(),
+                         first_template.bytes.begin() +
+                             static_cast<std::ptrdiff_t>(first_actual.frame_length),
+                         first_expected.bytes.begin(),
+                         first_expected.bytes.end()));
+
+  auto last_template = packet_template;
+  const auto last_actual =
+      demo::build_packet_from_template(last_template, last_header, last_payload);
+  const auto last_expected =
+      demo::build_packet(MakeLinkConfig(), last_header, last_payload);
+
+  ASSERT_EQ(last_actual.frame_length, last_expected.bytes.size());
+  EXPECT_TRUE(std::equal(last_template.bytes.begin(),
+                         last_template.bytes.begin() +
+                             static_cast<std::ptrdiff_t>(last_actual.frame_length),
+                         last_expected.bytes.begin(),
+                         last_expected.bytes.end()));
+}
+
+TEST(PacketBuilderTest, PacketTemplateRejectsMismatchedInvariantFields) {
+  auto base_header = MakeDemoHeader(3u, 1440u);
+  base_header.block_bytes = 3200u;
+  auto packet_template = demo::make_packet_template(MakeLinkConfig(), base_header);
+
+  auto mismatched_header = base_header;
+  mismatched_header.frag_count = 4u;
+  mismatched_header.frag_payload_bytes = 1440u;
+  std::vector<std::byte> payload(1440u, std::byte{0xa5});
+
+  EXPECT_THROW(static_cast<void>(
+                   demo::build_packet_from_template(packet_template, mismatched_header, payload)),
+               std::invalid_argument);
+}

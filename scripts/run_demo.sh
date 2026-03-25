@@ -49,7 +49,7 @@ if [ "$backend" = "real" ]; then
   "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode attach
   attach_cleanup=1
 else
-  "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname"
+  "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode skip
 fi
 
 rate_args=()
