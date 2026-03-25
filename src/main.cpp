@@ -123,6 +123,7 @@ void print_usage(const char* argv0) {
             << "  --duration-sec N\n"
             << "  --stats-interval-ms N\n"
             << "  --pattern zero|counter|sine|random-lite\n"
+            << "  --run-until-stopped\n"
             << "\n"
             << "Optional rate targets:\n"
             << "  --target-gbps N\n"
@@ -198,6 +199,15 @@ void sleep_until_deadline(Clock::time_point deadline) {
   }
 }
 
+[[nodiscard]] bool should_continue_running(const Clock::time_point run_start,
+                                           std::uint32_t duration_sec,
+                                           bool run_until_stopped) {
+  if (run_until_stopped) {
+    return true;
+  }
+  return Clock::now() < run_start + std::chrono::seconds{duration_sec};
+}
+
 void signal_handler(int) {
   g_stop_requested.store(true);
 }
@@ -265,6 +275,7 @@ demo::RuntimeOptions make_runtime_options(const demo::CommonRuntimeOptions& comm
       .duration_sec = common.duration_sec,
       .stats_interval_ms = common.stats_interval_ms,
       .pattern = common.pattern,
+      .run_until_stopped = common.run_until_stopped,
       .require_zero_copy = port.require_zero_copy,
       .target_gbps = port.target_gbps,
       .target_pps = port.target_pps,
@@ -282,11 +293,13 @@ void print_multi_port_heartbeat(std::uint32_t port_index,
             << " port=" << port_index
             << " ifname=" << options.ifname
             << " cpu=" << options.cpu
+            << " wire_bytes=" << stats.wire_bytes()
             << " avg_gbps=" << average_gbps(stats.wire_bytes(), elapsed)
             << " tx_errors=" << stats.tx_errors()
             << " backpressure=" << socket.counters().tx_backpressure
             << " status=" << status_name(status)
-            << '\n';
+            << '\n'
+            << std::flush;
 }
 
 void print_multi_port_final(const WorkerResult& result) {
@@ -311,7 +324,7 @@ void print_multi_port_final(const WorkerResult& result) {
   if (!result.error.empty()) {
     std::cout << " error=\"" << result.error << "\"";
   }
-  std::cout << '\n';
+  std::cout << '\n' << std::flush;
 }
 
 void print_multi_port_aggregate(const demo::AggregateFinalSummary& aggregate) {
@@ -324,7 +337,8 @@ void print_multi_port_aggregate(const demo::AggregateFinalSummary& aggregate) {
             << " tx_errors=" << aggregate.tx_errors
             << " backpressure=" << aggregate.backpressure
             << " status=" << status_name(aggregate.status)
-            << '\n';
+            << '\n'
+            << std::flush;
 }
 
 void print_summary(const demo::StatsCollector& stats,
@@ -352,7 +366,8 @@ void print_summary(const demo::StatsCollector& stats,
             << " backpressure=" << socket.counters().tx_backpressure
             << " backend_submits=" << backend.submit_count()
             << " backend_polls=" << backend.poll_count()
-            << '\n';
+            << '\n'
+            << std::flush;
 }
 
 std::unique_ptr<demo::IXdpTxBackend> create_backend(BackendPreference preference) {
@@ -397,7 +412,6 @@ int run_single_port(const demo::RuntimeOptions& options, BackendPreference backe
   const auto fragment_plan = demo::plan_fragments(options.block_bytes);
   const auto iq_pattern = select_iq_pattern(options.pattern);
   const auto run_start = Clock::now();
-  const auto deadline = run_start + std::chrono::seconds{options.duration_sec};
   auto next_stats_time = run_start +
                          std::chrono::milliseconds{options.stats_interval_ms};
 
@@ -410,12 +424,15 @@ int run_single_port(const demo::RuntimeOptions& options, BackendPreference backe
   const auto current_block = demo::generate_iq_block(options.block_bytes, iq_pattern);
   std::array<std::byte, 1514u> packet_storage{};
 
-  while (Clock::now() < deadline) {
+  while (should_continue_running(run_start, options.duration_sec, options.run_until_stopped) &&
+         !g_stop_requested.load()) {
     const auto burst_start = Clock::now();
     demo::BurstAccounting burst{};
     std::uint32_t progressed_blocks = active_block ? 1u : 0u;
 
-    while (burst.packet_count < options.burst_size && Clock::now() < deadline) {
+    while (burst.packet_count < options.burst_size &&
+           should_continue_running(run_start, options.duration_sec, options.run_until_stopped) &&
+           !g_stop_requested.load()) {
       if (!active_block) {
         if (progressed_blocks >= options.blocks_per_burst) {
           break;
@@ -547,7 +564,6 @@ WorkerResult run_multi_port_worker(std::uint32_t port_index,
   const auto fragment_plan = demo::plan_fragments(options.block_bytes);
   const auto iq_pattern = select_iq_pattern(options.pattern);
   const auto run_start = Clock::now();
-  const auto deadline = run_start + std::chrono::seconds{options.duration_sec};
   auto next_stats_time = run_start +
                          std::chrono::milliseconds{options.stats_interval_ms};
 
@@ -560,12 +576,14 @@ WorkerResult run_multi_port_worker(std::uint32_t port_index,
   const auto current_block = demo::generate_iq_block(options.block_bytes, iq_pattern);
   std::array<std::byte, 1514u> packet_storage{};
 
-  while (Clock::now() < deadline && !stop_requested.load()) {
+  while (should_continue_running(run_start, options.duration_sec, options.run_until_stopped) &&
+         !stop_requested.load()) {
     const auto burst_start = Clock::now();
     demo::BurstAccounting burst{};
     std::uint32_t progressed_blocks = active_block ? 1u : 0u;
 
-    while (burst.packet_count < options.burst_size && Clock::now() < deadline &&
+    while (burst.packet_count < options.burst_size &&
+           should_continue_running(run_start, options.duration_sec, options.run_until_stopped) &&
            !stop_requested.load()) {
       if (!active_block) {
         if (progressed_blocks >= options.blocks_per_burst) {
@@ -655,9 +673,7 @@ WorkerResult run_multi_port_worker(std::uint32_t port_index,
   result.final_summary.tx_errors = stats.tx_errors();
   result.final_summary.backpressure = socket->counters().tx_backpressure;
   result.final_summary.status =
-      stop_requested.load() && Clock::now() < deadline
-          ? classify_status(stats.tx_errors(), socket->counters().tx_backpressure)
-          : classify_status(stats.tx_errors(), socket->counters().tx_backpressure);
+      classify_status(stats.tx_errors(), socket->counters().tx_backpressure);
   result.burst_count = stats.burst_count();
   result.blocks_completed = blocks_completed;
   result.backend_submits = backend->submit_count();

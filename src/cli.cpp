@@ -182,6 +182,10 @@ ParsedRuntime parse_args(int argc, char** argv) {
       options.require_zero_copy = true;
       continue;
     }
+    if (flag == "--run-until-stopped") {
+      options.run_until_stopped = true;
+      continue;
+    }
 
     if (i + 1 >= argc) {
       throw std::invalid_argument(std::string(flag) + " requires a value");
@@ -342,6 +346,10 @@ ParsedRuntime parse_args(int argc, char** argv) {
       for (auto& port : ports) {
         port.require_zero_copy = true;
       }
+      continue;
+    }
+    if (flag == "--run-until-stopped") {
+      common.run_until_stopped = true;
       continue;
     }
     if (i + 1 >= argc) {

@@ -218,6 +218,128 @@
 - 已验证：
   - `ctest --test-dir build --output-on-failure` -> `74/74` 通过
   - `DEMO_XDP_BACKEND=mock DEMO_DURATION_SEC=1 ./scripts/run_demo_multi.sh` -> 成功
+
+## 会话：2026-03-25（长期联调模式）
+
+### 当前恢复与代码边界确认
+
+- **Status:** in_progress
+- 已确认：
+  - 当前主线仍是三口 sender，且多口模式已经具备 `30s` 心跳与最终 aggregate summary
+  - `src/main.cpp` 通过 `deadline = run_start + duration_sec` 控制退出，默认不是长期等待模式
+  - `SIGINT` / `SIGTERM` 已接入 `g_stop_requested`，手动关闭路径已有基础
+  - `scripts/run_demo_multi.sh` 当前默认 `duration_sec=30`，更像压测命令，不像长时间联调入口
+  - 代码中目前没有用于判定“接收端线程已经上线”的接收探测或控制通道
+- 下一步：
+  - 先和用户确认“等到接收端线程”的判定方式
+  - 基于确认结果走 TDD，补测试后再改运行时与文档
+
+### 长期联调模式实现
+
+- **Status:** complete
+- 已完成：
+  - 与用户确认采用“仅长期持续发送并每 `30s` 心跳汇报，直到人工停机”的方案
+  - 新增 `--run-until-stopped` CLI 开关
+  - 单口/多口运行循环已支持“忽略 `duration_sec`、直到收到停止信号才退出”
+  - `scripts/run_demo_multi.sh` 现默认启用长期联调模式，可用 `DEMO_RUN_UNTIL_STOPPED=0` 回到定时压测
+  - `docs/runtime.md`、`docs/当前状态总览.md`、`docs/发送端默认实现说明.md`、`docs/接收端适配说明.md` 已同步更新
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'CliTest\\.ParsesRunUntilStoppedForMultiPortRuntime|XdpTxTest\\.RunUntilStoppedKeepsMultiPortProcessAlivePastDurationUntilSignal'` -> `2/2` 通过
+  - `ctest --test-dir build --output-on-failure` -> `76/76` 通过
+
+### 单口真实链路验证与单口长期联调入口
+
+- **Status:** complete
+- 已确认：
+  - 用户已完成 `sender0` 单口 root 真实 `5s` 验证
+  - 样本为 `backend=af_xdp`、`transport=real`、`mode=zero-copy`
+  - `avg_gbps=6.17163`、`tx_errors=0`、`backpressure=0`
+- 已完成：
+  - `scripts/run_demo.sh` 已支持 `DEMO_RUN_UNTIL_STOPPED=1`
+  - `scripts/run_demo.sh` 已按 `sender0/1/2` 自动映射真实链路参数，并保留环境变量覆盖
+  - 单口长期发射模式下将持续运行，直到人工 `Ctrl+C` / `SIGTERM`
+  - `docs/runtime.md`、`docs/当前状态总览.md`、`docs/发送端默认实现说明.md` 已同步
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'CliTest\\.ParsesRunUntilStoppedForSinglePortRuntime|XdpTxTest\\.RunUntilStoppedKeepsSinglePortProcessAlivePastDurationUntilSignal'` -> `2/2` 通过
+  - `bash -n scripts/run_demo.sh` -> 通过
+
+### 单口长期模式实时心跳修正
+
+- **Status:** complete
+- 已确认：
+  - 用户实际运行 `DEMO_RUN_UNTIL_STOPPED=1` 时，看不到周期状态输出
+  - 根因是单口脚本把发送进程输出写入日志文件，且默认统计周期仍是 `1000ms`
+- 已完成：
+  - 单口脚本新增 `DEMO_STATS_INTERVAL_MS`
+  - 单口长期模式默认改为 `30000ms`
+  - 单口长期模式现实时输出运行中的中文结构化状态块
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'XdpTxTest\\.SinglePortRunScriptStreamsPeriodicStatusInRunUntilStoppedMode'` -> `1/1` 通过
+  - `ctest --test-dir build --output-on-failure` -> `79/79` 通过
+  - `bash -n scripts/run_demo.sh` -> 通过
+
+### 终端日志结构化改造
+
+- **Status:** complete
+- 已完成：
+  - 新增 `scripts/terminal_log_helpers.sh`
+  - 单口/多口脚本已切到中文结构化终端日志
+  - 预检查、单口状态、多口心跳、多口结果、汇总结果都已分块输出
+  - `backend submits`、`backend polls`、字节数、报文数等已补单位并做千分位格式化
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'XdpTxTest\\.(SinglePortRunScriptStreamsPeriodicStatusInRunUntilStoppedMode|SinglePortRunScriptPrettyPrintsChineseStructuredLogs|MultiPortRunScriptPrettyPrintsChineseStructuredLogs)'` -> `3/3` 通过
+  - `ctest --test-dir build --output-on-failure` -> `81/81` 通过
+  - `bash -n scripts/terminal_log_helpers.sh && bash -n scripts/run_demo.sh && bash -n scripts/run_demo_multi.sh` -> 通过
+
+### 默认端口统一到 9999
+
+- **Status:** complete
+- 已完成：
+  - 单口脚本默认 `src_port` / `dst_port` 已统一为 `9999`
+  - 三口脚本默认 `port0/1/2 src_port` / `dst_port` 已统一为 `9999`
+  - 接收端适配文档与发送端默认实现说明已同步改为 `9999 -> 9999`
+- 已验证：
+  - `ctest --test-dir build --output-on-failure` -> `81/81` 通过
+  - `bash -n scripts/run_demo.sh && bash -n scripts/run_demo_multi.sh` -> 通过
+
+### XDP attach 幂等性修复
+
+- **Status:** complete
+- 已确认：
+  - root 运行单口长期模式时，若接口上已有 XDP 程序，`setup_af_xdp.sh` 会因 `already attached` 直接退出
+  - 这会导致 `run_demo.sh` 在真正进入发送阶段前结束，终端只看到一闪而过
+- 已完成：
+  - `setup_af_xdp.sh` 已把 `Error: XDP program already attached.` 视为可继续的幂等成功
+  - 新增对应回归测试 `XdpTxTest.SetupScriptTreatsAlreadyAttachedXdpAsSuccess`
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'XdpTxTest\\.SetupScriptTreatsAlreadyAttachedXdpAsSuccess'` -> `1/1` 通过
+  - `ctest --test-dir build --output-on-failure` -> `82/82` 通过
+  - `bash -n scripts/setup_af_xdp.sh && bash -n scripts/run_demo.sh` -> 通过
+
+### 终端轻摘要 + 详细日志落盘
+
+- **Status:** complete
+- 已完成：
+  - 单口与多口脚本默认将详细日志写入项目根目录 `logs/`
+  - 终端首次输出“本次发射状态”固定块
+  - 终端后续只输出“实时摘要 / 结束摘要 / 结束汇总”
+  - 当前未接入接收端反馈时，`接收数据量` 与 `丢包率` 显示为 `待接收端反馈`
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'XdpTxTest\\.(SinglePortRunScriptPrettyPrintsChineseStructuredLogs|MultiPortRunScriptPrettyPrintsChineseStructuredLogs|SinglePortRunScriptWritesDetailedLogsToTimestampedLogFile|MultiPortRunScriptWritesDetailedLogsToTimestampedLogFile)'` -> `4/4` 通过
+  - `ctest --test-dir build --output-on-failure` -> `84/84` 通过
+  - `bash -n scripts/terminal_log_helpers.sh && bash -n scripts/run_demo.sh && bash -n scripts/run_demo_multi.sh` -> 通过
+
+### 当前文档与 AGENTS 规则对齐
+
+- **Status:** complete
+- 已完成：
+  - `docs/发送端默认实现说明.md` 已重写为当前 sender 真实默认口径，适合作为接收端 AI 上下文
+  - `docs/接收端适配说明.md` 已同步到 `9999 -> 9999`、轻摘要/日志分层、接收端反馈边界
+  - `docs/runtime.md` 已补单口/三口当前日志与端口口径
+  - `AGENTS.md` 已新增“无明确直接命令不得重构/删除 docs/ 下文档（`docs/归档/` 除外）”规则
+- 已验证：
+  - 手工核对 `docs/发送端默认实现说明.md`、`docs/接收端适配说明.md`、`docs/runtime.md` 与当前脚本行为一致
+  - `rg -n \"5010|5011|5012|4010|4011|4012|9999|DEMO_LOG_DIR|logs/|本次发射状态|实时摘要\" AGENTS.md docs/*.md docs/*/*.md` 已确认活动文档口径一致
   - root 三口真实 `5s` 复测：
     - `sender0=5.0742`
     - `sender1=4.69952`

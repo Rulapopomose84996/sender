@@ -344,6 +344,40 @@ TEST(XdpTxTest, SetupScriptEmitsPreflightSummaryWithoutDecisionOnly) {
   EXPECT_NE(output.find("setup_af_xdp: driver=i40e"), std::string::npos);
 }
 
+TEST(XdpTxTest, SetupScriptTreatsAlreadyAttachedXdpAsSuccess) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'tmpdir=$(mktemp -d); "
+      "trap \"rm -rf \\\"$tmpdir\\\"\" EXIT; "
+      "cat >\"$tmpdir/ip\" <<\"EOF\"\n"
+      "#!/usr/bin/env bash\n"
+      "if [ \"$1\" = \"link\" ] && [ \"$2\" = \"show\" ]; then\n"
+      "  printf \"3: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\\n\"\n"
+      "  exit 0\n"
+      "fi\n"
+      "if [ \"$1\" = \"-details\" ] && [ \"$2\" = \"link\" ] && [ \"$3\" = \"show\" ]; then\n"
+      "  printf \"3: lo: <LOOPBACK,UP,LOWER_UP> mtu 65536 state UNKNOWN\\n\"\n"
+      "  exit 0\n"
+      "fi\n"
+      "if [ \"$1\" = \"addr\" ] && [ \"$2\" = \"show\" ]; then\n"
+      "  printf \"    inet 127.0.0.1/8\\n\"\n"
+      "  exit 0\n"
+      "fi\n"
+      "if [ \"$1\" = \"link\" ] && [ \"$2\" = \"set\" ]; then\n"
+      "  printf \"Error: XDP program already attached.\\n\" >&2\n"
+      "  exit 2\n"
+      "fi\n"
+      "exit 0\n"
+      "EOF\n"
+      "chmod +x \"$tmpdir/ip\"; "
+      "PATH=\"$tmpdir:$PATH\" bash \"" + setup_script_path() +
+      "\" --ifname lo --driver i40e --mode attach --build-dir build 2>&1'";
+  const std::string output = trim_copy(run_command(command, &exit_code));
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("already attached"), std::string::npos) << output;
+}
+
 TEST(XdpTxTest, AggregatesPerPortFinalSummariesIntoProcessSummary) {
   const std::array<demo::PortFinalSummary, 3> summaries{{
       demo::PortFinalSummary{
@@ -397,15 +431,15 @@ TEST(XdpTxTest, MockMultiPortRunEmitsPerPortAndAggregateFinalSummaries) {
       "--port0-ifname sender0 --port0-queue-id 0 "
       "--port0-src-mac 02:00:00:00:00:11 --port0-dst-mac 02:00:00:00:00:21 "
       "--port0-src-ip 172.20.11.11 --port0-dst-ip 172.20.11.100 "
-      "--port0-src-port 4010 --port0-dst-port 5010 --port0-cpu 0 --port0-target-gbps 6 "
+      "--port0-src-port 9999 --port0-dst-port 9999 --port0-cpu 0 --port0-target-gbps 6 "
       "--port1-ifname sender1 --port1-queue-id 0 "
       "--port1-src-mac 02:00:00:00:00:12 --port1-dst-mac 02:00:00:00:00:22 "
       "--port1-src-ip 172.20.12.12 --port1-dst-ip 172.20.12.100 "
-      "--port1-src-port 4011 --port1-dst-port 5011 --port1-cpu 1 --port1-target-gbps 6 "
+      "--port1-src-port 9999 --port1-dst-port 9999 --port1-cpu 1 --port1-target-gbps 6 "
       "--port2-ifname sender2 --port2-queue-id 0 "
       "--port2-src-mac 02:00:00:00:00:13 --port2-dst-mac 02:00:00:00:00:23 "
       "--port2-src-ip 172.20.13.13 --port2-dst-ip 172.20.13.100 "
-      "--port2-src-port 4012 --port2-dst-port 5012 --port2-cpu 2 --port2-target-gbps 6 "
+      "--port2-src-port 9999 --port2-dst-port 9999 --port2-cpu 2 --port2-target-gbps 6 "
       "--block-bytes 4096 --blocks-per-burst 1 --burst-size 8 "
       "--duration-sec 1 --stats-interval-ms 30000 --pattern counter 2>&1";
   const std::string output = run_command(command, &exit_code);
@@ -414,5 +448,166 @@ TEST(XdpTxTest, MockMultiPortRunEmitsPerPortAndAggregateFinalSummaries) {
   EXPECT_NE(output.find("kind=final port=0 ifname=sender0"), std::string::npos) << output;
   EXPECT_NE(output.find("kind=final port=1 ifname=sender1"), std::string::npos) << output;
   EXPECT_NE(output.find("kind=final port=2 ifname=sender2"), std::string::npos) << output;
+  EXPECT_NE(output.find("kind=aggregate ports=3"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, RunUntilStoppedKeepsSinglePortProcessAlivePastDurationUntilSignal) {
+  int exit_code = 0;
+  const std::string binary = demo_sender_binary_path();
+  const std::string command =
+      "OUTPUT_BIN=\"" + binary + "\" bash -lc 'output_file=$(mktemp); "
+      "DEMO_XDP_BACKEND=mock \"$OUTPUT_BIN\" "
+      "--ifname sender0 --queue-id 0 "
+      "--src-mac 02:00:00:00:00:11 --dst-mac 02:00:00:00:00:21 "
+      "--src-ip 172.20.11.11 --dst-ip 172.20.11.100 "
+      "--src-port 9999 --dst-port 9999 "
+      "--block-bytes 4096 --blocks-per-burst 1 --burst-size 8 "
+      "--cpu 0 --duration-sec 1 --stats-interval-ms 1000 --pattern counter "
+      "--target-gbps 6 --run-until-stopped "
+      ">\"$output_file\" 2>&1 & "
+      "pid=$!; "
+      "sleep 2; "
+      "if ! kill -0 $pid 2>/dev/null; then cat \"$output_file\"; rm -f \"$output_file\"; exit 91; fi; "
+      "kill -TERM $pid; "
+      "wait $pid; status=$?; "
+      "cat \"$output_file\"; "
+      "rm -f \"$output_file\"; "
+      "exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_TRUE(exit_code == 0 || exit_code == 143) << output;
+  EXPECT_NE(output.find("demo_sender: summary"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, SinglePortRunScriptStreamsPeriodicStatusInRunUntilStoppedMode) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'output_file=$(mktemp); "
+      "DEMO_IFNAME=sender0 "
+      "DEMO_XDP_BACKEND=mock "
+      "DEMO_RUN_UNTIL_STOPPED=1 "
+      "DEMO_STATS_INTERVAL_MS=100 "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo.sh\" "
+      ">\"$output_file\" 2>&1 & "
+      "pid=$!; "
+      "sleep 1; "
+      "if ! grep -q \"\\[实时摘要\\]\\[sender0\\]\" \"$output_file\"; then "
+      "kill -TERM $pid; wait $pid || true; cat \"$output_file\"; rm -f \"$output_file\"; exit 92; "
+      "fi; "
+      "kill -TERM $pid; "
+      "wait $pid; status=$?; "
+      "cat \"$output_file\"; "
+      "rm -f \"$output_file\"; "
+      "exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_TRUE(exit_code == 0 || exit_code == 141 || exit_code == 143) << output;
+  EXPECT_NE(output.find("[实时摘要][sender0]"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, SinglePortRunScriptPrettyPrintsChineseStructuredLogs) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'DEMO_IFNAME=sender0 "
+      "DEMO_XDP_BACKEND=mock "
+      "DEMO_DURATION_SEC=1 "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo.sh\" 2>&1'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("[本次发射状态]"), std::string::npos) << output;
+  EXPECT_NE(output.find("[实时摘要][sender0]"), std::string::npos) << output;
+  EXPECT_NE(output.find("详细日志:"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, MultiPortRunScriptPrettyPrintsChineseStructuredLogs) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'DEMO_XDP_BACKEND=mock "
+      "DEMO_RUN_UNTIL_STOPPED=0 "
+      "DEMO_DURATION_SEC=1 "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo_multi.sh\" 2>&1'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("[本次发射状态][端口 0]"), std::string::npos) << output;
+  EXPECT_NE(output.find("[结束摘要][sender0]"), std::string::npos) << output;
+  EXPECT_NE(output.find("[结束汇总]"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, SinglePortRunScriptWritesDetailedLogsToTimestampedLogFile) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'log_dir=$(mktemp -d); "
+      "DEMO_IFNAME=sender0 DEMO_XDP_BACKEND=mock DEMO_DURATION_SEC=1 DEMO_LOG_DIR=\"$log_dir\" "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo.sh\" >/dev/null 2>&1; "
+      "status=$?; "
+      "ls \"$log_dir\"; "
+      "log_file=$(find \"$log_dir\" -maxdepth 1 -type f | head -n 1); "
+      "printf \"\\n===LOG===\\n\"; "
+      "cat \"$log_file\"; "
+      "rm -rf \"$log_dir\"; "
+      "exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("send_sender0_"), std::string::npos) << output;
+  EXPECT_NE(output.find("demo_sender: summary"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, MultiPortRunScriptWritesDetailedLogsToTimestampedLogFile) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'log_dir=$(mktemp -d); "
+      "DEMO_XDP_BACKEND=mock DEMO_RUN_UNTIL_STOPPED=0 DEMO_DURATION_SEC=1 DEMO_LOG_DIR=\"$log_dir\" "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo_multi.sh\" >/dev/null 2>&1; "
+      "status=$?; "
+      "ls \"$log_dir\"; "
+      "log_file=$(find \"$log_dir\" -maxdepth 1 -type f | head -n 1); "
+      "printf \"\\n===LOG===\\n\"; "
+      "cat \"$log_file\"; "
+      "rm -rf \"$log_dir\"; "
+      "exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("send_multi_"), std::string::npos) << output;
+  EXPECT_NE(output.find("demo_sender: kind=aggregate"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, RunUntilStoppedKeepsMultiPortProcessAlivePastDurationUntilSignal) {
+  int exit_code = 0;
+  const std::string binary = demo_sender_binary_path();
+  const std::string command =
+      "OUTPUT_BIN=\"" + binary + "\" bash -lc 'output_file=$(mktemp); "
+      "DEMO_XDP_BACKEND=mock \"$OUTPUT_BIN\" "
+      "--multi-port --run-until-stopped "
+      "--port0-ifname sender0 --port0-queue-id 0 "
+      "--port0-src-mac 02:00:00:00:00:11 --port0-dst-mac 02:00:00:00:00:21 "
+      "--port0-src-ip 172.20.11.11 --port0-dst-ip 172.20.11.100 "
+      "--port0-src-port 9999 --port0-dst-port 9999 --port0-cpu 0 --port0-target-gbps 6 "
+      "--port1-ifname sender1 --port1-queue-id 0 "
+      "--port1-src-mac 02:00:00:00:00:12 --port1-dst-mac 02:00:00:00:00:22 "
+      "--port1-src-ip 172.20.12.12 --port1-dst-ip 172.20.12.100 "
+      "--port1-src-port 9999 --port1-dst-port 9999 --port1-cpu 1 --port1-target-gbps 6 "
+      "--port2-ifname sender2 --port2-queue-id 0 "
+      "--port2-src-mac 02:00:00:00:00:13 --port2-dst-mac 02:00:00:00:00:23 "
+      "--port2-src-ip 172.20.13.13 --port2-dst-ip 172.20.13.100 "
+      "--port2-src-port 9999 --port2-dst-port 9999 --port2-cpu 2 --port2-target-gbps 6 "
+      "--block-bytes 4096 --blocks-per-burst 1 --burst-size 8 "
+      "--duration-sec 1 --stats-interval-ms 30000 --pattern counter "
+      ">\"$output_file\" 2>&1 & "
+      "pid=$!; "
+      "sleep 2; "
+      "if ! kill -0 $pid 2>/dev/null; then cat \"$output_file\"; rm -f \"$output_file\"; exit 91; fi; "
+      "kill -TERM $pid; "
+      "wait $pid; status=$?; "
+      "cat \"$output_file\"; "
+      "rm -f \"$output_file\"; "
+      "exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("kind=final port=0 ifname=sender0"), std::string::npos) << output;
   EXPECT_NE(output.find("kind=aggregate ports=3"), std::string::npos) << output;
 }

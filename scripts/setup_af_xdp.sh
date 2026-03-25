@@ -256,7 +256,18 @@ attach_xdp_program() {
 
   local obj
   obj=$(ensure_attach_object)
-  ip link set dev "$ifname" xdpdrv obj "$obj" sec xdp
+  local attach_output=""
+  if attach_output=$(ip link set dev "$ifname" xdpdrv obj "$obj" sec xdp 2>&1); then
+    return 0
+  fi
+
+  if printf '%s' "$attach_output" | grep -qi 'already attached'; then
+    warn "XDP program already attached on $ifname; reusing existing attachment"
+    return 0
+  fi
+
+  printf '%s\n' "$attach_output" >&2
+  return 1
 }
 
 require_runtime_commands

@@ -28,6 +28,7 @@ struct RuntimeOptions {
   std::uint32_t duration_sec{};
   std::uint32_t stats_interval_ms{};
   std::string pattern;
+  bool run_until_stopped{false};
   bool require_zero_copy{true};
   std::optional<double> target_gbps;
   std::optional<std::uint64_t> target_pps;
@@ -55,6 +56,7 @@ struct CommonRuntimeOptions {
   std::uint32_t duration_sec{};
   std::uint32_t stats_interval_ms{};
   std::string pattern;
+  bool run_until_stopped{false};
   bool require_zero_copy{true};
 };
 

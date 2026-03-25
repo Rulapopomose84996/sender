@@ -6,10 +6,15 @@ repo_root="$(cd -- "${script_dir}/.." && pwd)"
 build_dir="${repo_root}/build"
 binary="${build_dir}/demo_sender"
 temp_root="${repo_root}/tempdata"
+log_root="${DEMO_LOG_DIR:-${repo_root}/logs}"
+
+# shellcheck source=./terminal_log_helpers.sh
+source "${script_dir}/terminal_log_helpers.sh"
 
 backend="${DEMO_XDP_BACKEND:-auto}"
 duration_sec="${DEMO_DURATION_SEC:-30}"
 stats_interval_ms="${DEMO_STATS_INTERVAL_MS:-30000}"
+run_until_stopped="${DEMO_RUN_UNTIL_STOPPED:-1}"
 pattern="${DEMO_PATTERN:-counter}"
 block_bytes="${DEMO_BLOCK_BYTES:-4096}"
 blocks_per_burst="${DEMO_BLOCKS_PER_BURST:-1}"
@@ -41,12 +46,12 @@ port1_dst_ip="${DEMO_PORT1_DST_IP:-172.20.12.100}"
 port2_src_ip="${DEMO_PORT2_SRC_IP:-172.20.13.13}"
 port2_dst_ip="${DEMO_PORT2_DST_IP:-172.20.13.100}"
 
-port0_src_port="${DEMO_PORT0_SRC_PORT:-4010}"
-port0_dst_port="${DEMO_PORT0_DST_PORT:-5010}"
-port1_src_port="${DEMO_PORT1_SRC_PORT:-4011}"
-port1_dst_port="${DEMO_PORT1_DST_PORT:-5011}"
-port2_src_port="${DEMO_PORT2_SRC_PORT:-4012}"
-port2_dst_port="${DEMO_PORT2_DST_PORT:-5012}"
+port0_src_port="${DEMO_PORT0_SRC_PORT:-9999}"
+port0_dst_port="${DEMO_PORT0_DST_PORT:-9999}"
+port1_src_port="${DEMO_PORT1_SRC_PORT:-9999}"
+port1_dst_port="${DEMO_PORT1_DST_PORT:-9999}"
+port2_src_port="${DEMO_PORT2_SRC_PORT:-9999}"
+port2_dst_port="${DEMO_PORT2_DST_PORT:-9999}"
 
 attached_ifaces=()
 
@@ -62,16 +67,29 @@ case "$stats_interval_ms" in
     ;;
 esac
 
+case "$run_until_stopped" in
+  1|true|TRUE|yes|YES)
+    run_until_stopped=1
+    ;;
+  0|false|FALSE|no|NO)
+    run_until_stopped=0
+    ;;
+  *)
+    run_until_stopped=1
+    ;;
+esac
+
 mkdir -p "$temp_root"
-run_dir="$(mktemp -d "${temp_root}/demo_sender_multi.XXXXXX")"
-log_file="${run_dir}/demo_sender_multi.log"
+mkdir -p "$log_root"
+timestamp="$(date '+%Y%m%d_%H%M%S')"
+log_file="${log_root}/send_multi_${timestamp}.log"
+display_log_file="$(relative_log_path "$repo_root" "$log_file")"
 
 cleanup() {
   local ifname
   for ifname in "${attached_ifaces[@]:-}"; do
     sudo -n ip link set dev "$ifname" xdp off >/dev/null 2>&1 || true
   done
-  rm -rf "$run_dir"
 }
 trap cleanup EXIT
 
@@ -85,14 +103,49 @@ fi
 
 for ifname in "$port0_ifname" "$port1_ifname" "$port2_ifname"; do
   if [ "$backend" = "real" ]; then
-    "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode attach
+    setup_output="$("${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode attach 2>&1)"
     attached_ifaces+=("$ifname")
   else
-    "${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode skip
+    setup_output="$("${repo_root}/scripts/setup_af_xdp.sh" --ifname "$ifname" --mode skip 2>&1)"
   fi
+  printf '%s\n' "$setup_output" >>"$log_file"
 done
 
-if ! DEMO_XDP_BACKEND="$backend" "$binary" \
+print_multi_run_status_block \
+  "端口 0" \
+  "$port0_ifname" \
+  "$port0_src_ip" \
+  "$port0_src_port" \
+  "$port0_dst_ip" \
+  "$port0_dst_port" \
+  "$backend" \
+  "$(format_decimal_value "$port0_target_gbps") Gbps" \
+  "$display_log_file"
+
+print_multi_run_status_block \
+  "端口 1" \
+  "$port1_ifname" \
+  "$port1_src_ip" \
+  "$port1_src_port" \
+  "$port1_dst_ip" \
+  "$port1_dst_port" \
+  "$backend" \
+  "$(format_decimal_value "$port1_target_gbps") Gbps" \
+  "$display_log_file"
+
+print_multi_run_status_block \
+  "端口 2" \
+  "$port2_ifname" \
+  "$port2_src_ip" \
+  "$port2_src_port" \
+  "$port2_dst_ip" \
+  "$port2_dst_port" \
+  "$backend" \
+  "$(format_decimal_value "$port2_target_gbps") Gbps" \
+  "$display_log_file"
+
+cmd=(
+  "$binary"
   --multi-port \
   --port0-ifname "$port0_ifname" \
   --port0-queue-id 0 \
@@ -129,9 +182,13 @@ if ! DEMO_XDP_BACKEND="$backend" "$binary" \
   --burst-size "$burst_size" \
   --duration-sec "$duration_sec" \
   --stats-interval-ms "$stats_interval_ms" \
-  --pattern "$pattern" >"$log_file" 2>&1; then
-  cat "$log_file" >&2
-  exit 1
+  --pattern "$pattern"
+)
+
+if [ "$run_until_stopped" -eq 1 ]; then
+  cmd+=(--run-until-stopped)
 fi
 
-grep -E 'demo_sender: (kind=heartbeat|kind=final|kind=aggregate)' "$log_file" || cat "$log_file"
+if ! DEMO_XDP_BACKEND="$backend" stdbuf -oL -eL "${cmd[@]}" 2>&1 | pretty_print_demo_sender_stream "$log_file"; then
+  exit 1
+fi

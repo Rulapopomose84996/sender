@@ -51,6 +51,8 @@ Navigation only. It should stay concise and should not become the evidence store
 
 - Keep current-state documents small, direct, and action-oriented.
 - Do not let archived plans or archived designs continue acting as active execution docs.
+- Unless the user gives an explicit and direct instruction to do so, do not refactor, consolidate, rename, move, or delete documents under `/home/klein/WorkSpace/sender/docs/`.
+- The only exception to the previous rule is `/home/klein/WorkSpace/sender/docs/归档/`, where archive maintenance is allowed when it is explicitly relevant.
 - If a document is outdated, superseded, or explicitly marked `Archived` or `archived`, summarize its still-useful conclusions and move or consolidate it into `/home/klein/WorkSpace/sender/docs/归档/` as soon as practical.
 - After archiving, update active entry docs so they point to the right replacement instead of leaving ambiguous references.
 - Do not duplicate long evidence blocks across multiple current docs. Put facts/evidence in baseline or archive docs, then link to them.

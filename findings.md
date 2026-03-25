@@ -160,3 +160,66 @@
   - 这个版本足以作为接收端适配与联调的发送端基线
 - 已新增接收端说明文档 `docs/接收端适配说明.md`，内容只如实描述 sender 当前设计与接收端该如何接这类数据，不把 sender 内部优化细节误写成协议要求。
 - 已新增 `docs/发送端默认实现说明.md`，把当前主工作区默认 sender 版本、默认参数、链路映射与 `5s/60s/180s` 样本集中到一处，避免这些信息只散落在实验日志中。
+- 当前主程序已经具备两块与“长期联调模式”直接相关的基础能力：
+  - 多口模式已有 `stats_interval_ms >= 30000` 约束与 `kind=heartbeat` 周期输出
+  - `SIGINT` / `SIGTERM` 已接入 `g_stop_requested`，因此“手动关闭”已有基础雏形
+- 但现有多口发送主线仍是“运行到 `duration_sec` deadline 即结束”的模型，并没有“默认长期等待接收端线程到位”的状态机。
+- 当前代码里没有真正的接收端存活探测或控制通道；“没接收”只能从外部联调语义理解，不能由 sender 现状直接判断。
+- 因此这次实现前最关键的设计问题不是心跳怎么打，而是 sender 应该如何判定“接收端线程已经到了”：
+  - 仅进入长期运行并持续打状态心跳，直到人工停止
+  - 通过新增显式 readiness/ack 机制判定接收端已到位
+  - 或者用某种外部条件/文件/参数作为开始或结束信号
+- 本轮设计已经与用户确认：不做接收端存活探测，采用“仅长期持续发送并每 `30s` 心跳汇报，直到人工 `Ctrl+C` / 发信号关闭”的联调模式。
+- 当前实现方式是新增 `--run-until-stopped`：
+  - CLI 能解析该开关
+  - 单口/多口运行循环在该模式下忽略 `duration_sec` 的截止退出
+  - `scripts/run_demo_multi.sh` 默认启用该模式
+  - 定时压测仍可通过 `DEMO_RUN_UNTIL_STOPPED=0` 回到旧路径
+- 新增两条验证覆盖：
+  - `CliTest.ParsesRunUntilStoppedForMultiPortRuntime`
+  - `XdpTxTest.RunUntilStoppedKeepsMultiPortProcessAlivePastDurationUntilSignal`
+- 用户随后完成了单口真实链路复测：
+  - 命令：`sudo env DEMO_IFNAME=sender0 DEMO_XDP_BACKEND=real DEMO_DURATION_SEC=5 ./scripts/run_demo.sh`
+  - 结果：`backend=af_xdp`、`transport=real`、`mode=zero-copy`
+  - `avg_gbps=6.17163`
+  - `tx_errors=0`
+  - `backpressure=0`
+- 当前又补上了单口长期发射入口：
+  - `scripts/run_demo.sh` 新增 `DEMO_RUN_UNTIL_STOPPED=1`
+  - 该模式适合先开放一个发射口给接收端联调
+  - 保留单口短时 `5s` 压测入口，默认仍为定时模式
+- 为了适配接收端联调，`scripts/run_demo.sh` 现在会在 `DEMO_IFNAME=sender0|sender1|sender2` 时默认套用对应真实链路参数，而不再固定使用占位地址。
+- 单口长期发射模式此前没有实时状态输出，根因有两点：
+  - 脚本把 `demo_sender` 输出重定向进日志文件，运行中终端不可见
+  - 脚本没有把长期联调模式的默认统计周期切到 `30000ms`
+- 当前已修正为：
+  - `DEMO_RUN_UNTIL_STOPPED=1` 时，若未显式覆盖，默认 `DEMO_STATS_INTERVAL_MS=30000`
+  - 单口长期模式实时输出中文结构化状态块
+  - 仍保留 `DEMO_STATS_INTERVAL_MS` 覆盖能力，便于测试或临时诊断
+- 当前终端日志格式已经进一步收敛为“中文友好 + 层次分明 + 结构化块”：
+  - 预检查输出为 `[预检查]`
+  - 单口运行状态输出为 `[发送状态][单口]`
+  - 多口输出为 `[端口心跳][端口 N]`、`[端口结果][端口 N]`、`[汇总结果]`
+  - 对 `backend submits`、`backend polls`、字节数、报文数等不直观数据补单位括注并做千分位格式化
+- 为保证长时间联调时实时可见，终端 pretty 输出最终采用 Bash 逐行格式化，而不是依赖长管道中的 awk 流式缓冲。
+- 接收端当前已明确固定在 `9999/udp`，因此 sender 默认端口口径已统一改为：
+  - 单口默认 `src_port=9999`、`dst_port=9999`
+  - 三口默认 `sender0/sender1/sender2` 全部使用 `9999 -> 9999`
+  - 仅默认值变化，CLI 语义与环境变量覆盖能力不变
+- 在 root 长时间运行单口发送时，还暴露出一个启动幂等性问题：
+  - `setup_af_xdp.sh --mode attach` 若遇到 `Error: XDP program already attached.` 会直接返回非零
+  - `run_demo.sh` 因 `set -euo pipefail` 在真正发包前就退出
+  - 当前已改为把“already attached”视为可复用现有 attachment 的成功场景
+- 终端日志现在已经按第一版新设计收敛为两层：
+  - 终端只显示“本次发射状态”固定块与“实时摘要/结束摘要/结束汇总”
+  - 详细日志完整落盘到项目根目录 `logs/`
+- 当前详细日志命名规则：
+  - 单口：`logs/send_<ifname>_<timestamp>.log`
+  - 多口：`logs/send_multi_<timestamp>.log`
+- 当前终端摘要字段边界：
+  - 已发数据量（MiB）
+  - 接收数据量（MiB）：`待接收端反馈`
+  - 丢包率（%）：`待接收端反馈`
+  - 平均速率（Gbps）
+  - 状态
+- 多口 heartbeat 现在新增原始 `wire_bytes` 字段，便于终端摘要展示“已发数据量”而不只是速率。
