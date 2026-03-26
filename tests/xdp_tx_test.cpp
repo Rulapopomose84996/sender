@@ -575,6 +575,66 @@ TEST(XdpTxTest, MultiPortRunScriptWritesDetailedLogsToTimestampedLogFile) {
   EXPECT_NE(output.find("demo_sender: kind=aggregate"), std::string::npos) << output;
 }
 
+TEST(XdpTxTest, SinglePortRunScriptShowsReceiverFeedbackInRealtimeSummary) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'python3 - <<\"PY\" >/dev/null 2>&1 &\n"
+      "import json, socket, time\n"
+      "sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+      "payload = json.dumps({\"type\":\"receiver_feedback\",\"rx_packets\":12345,"
+      "\"dropped_packets\":62,\"loss_rate\":0.5,\"queue_id\":22,\"gbps\":5.75}).encode()\n"
+      "deadline = time.time() + 2.0\n"
+      "while time.time() < deadline:\n"
+      "    sock.sendto(payload, (\"127.0.0.1\", 19099))\n"
+      "    time.sleep(0.1)\n"
+      "PY\n"
+      "sender_pid=$!; "
+      "DEMO_IFNAME=lo "
+      "DEMO_XDP_BACKEND=mock "
+      "DEMO_DURATION_SEC=1 "
+      "DEMO_STATS_INTERVAL_MS=200 "
+      "DEMO_DST_IP=127.0.0.1 "
+      "DEMO_FEEDBACK_LISTEN_HOST=127.0.0.1 "
+      "DEMO_FEEDBACK_LISTEN_PORT=19099 "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo.sh\" 2>&1; "
+      "status=$?; wait $sender_pid >/dev/null 2>&1 || true; exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("接收报文数（个）: 12,345"), std::string::npos) << output;
+  EXPECT_NE(output.find("丢包率（%）: 0.50"), std::string::npos) << output;
+  EXPECT_NE(output.find("接收速率（Gbps）: 5.75"), std::string::npos) << output;
+}
+
+TEST(XdpTxTest, SinglePortRunScriptWritesReceiverFeedbackToDetailedLog) {
+  int exit_code = 0;
+  const std::string command =
+      "bash -lc 'log_dir=$(mktemp -d); "
+      "python3 - <<\"PY\" >/dev/null 2>&1 &\n"
+      "import json, socket, time\n"
+      "sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)\n"
+      "payload = json.dumps({\"type\":\"receiver_feedback\",\"rx_packets\":321,"
+      "\"dropped_packets\":0,\"loss_rate\":0.0,\"queue_id\":22,\"gbps\":6.01}).encode()\n"
+      "deadline = time.time() + 2.0\n"
+      "while time.time() < deadline:\n"
+      "    sock.sendto(payload, (\"127.0.0.1\", 19100))\n"
+      "    time.sleep(0.1)\n"
+      "PY\n"
+      "sender_pid=$!; "
+      "DEMO_IFNAME=lo DEMO_XDP_BACKEND=mock DEMO_DURATION_SEC=1 DEMO_STATS_INTERVAL_MS=200 "
+      "DEMO_DST_IP=127.0.0.1 DEMO_FEEDBACK_LISTEN_HOST=127.0.0.1 DEMO_FEEDBACK_LISTEN_PORT=19100 "
+      "DEMO_LOG_DIR=\"$log_dir\" "
+      "\"" + std::string(SENDER_SOURCE_DIR) + "/scripts/run_demo.sh\" >/dev/null 2>&1; "
+      "status=$?; wait $sender_pid >/dev/null 2>&1 || true; "
+      "log_file=$(find \"$log_dir\" -maxdepth 1 -type f | head -n 1); "
+      "printf \"===LOG===\\n\"; cat \"$log_file\"; rm -rf \"$log_dir\"; exit $status'";
+  const std::string output = run_command(command, &exit_code);
+
+  ASSERT_EQ(exit_code, 0) << output;
+  EXPECT_NE(output.find("receiver_feedback_raw"), std::string::npos) << output;
+  EXPECT_NE(output.find("\"rx_packets\": 321"), std::string::npos) << output;
+}
+
 TEST(XdpTxTest, RunUntilStoppedKeepsMultiPortProcessAlivePastDurationUntilSignal) {
   int exit_code = 0;
   const std::string binary = demo_sender_binary_path();

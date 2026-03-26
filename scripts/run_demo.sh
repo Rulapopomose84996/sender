@@ -21,6 +21,10 @@ rate_mode="${DEMO_RATE_MODE:-target-gbps}"
 target_gbps="${DEMO_TARGET_GBPS:-10}"
 target_pps="${DEMO_TARGET_PPS:-}"
 attach_cleanup=0
+feedback_pid=""
+feedback_state_file=""
+feedback_listen_host="${DEMO_FEEDBACK_LISTEN_HOST:-0.0.0.0}"
+feedback_listen_port="${DEMO_FEEDBACK_LISTEN_PORT:-9999}"
 
 default_src_mac="02:00:00:00:00:01"
 default_dst_mac="02:00:00:00:00:02"
@@ -107,11 +111,17 @@ mkdir -p "$log_root"
 timestamp="$(date '+%Y%m%d_%H%M%S')"
 log_file="${log_root}/send_${ifname}_${timestamp}.log"
 display_log_file="$(relative_log_path "$repo_root" "$log_file")"
+feedback_state_file="$(mktemp "${temp_root}/receiver_feedback_state.XXXXXX.json")"
 
 cleanup() {
+  if [ -n "$feedback_pid" ]; then
+    kill "$feedback_pid" >/dev/null 2>&1 || true
+    wait "$feedback_pid" >/dev/null 2>&1 || true
+  fi
   if [ "$attach_cleanup" -eq 1 ]; then
     sudo -n ip link set dev "$ifname" xdp off >/dev/null 2>&1 || true
   fi
+  [ -n "$feedback_state_file" ] && rm -f "$feedback_state_file"
 }
 trap cleanup EXIT
 
@@ -131,6 +141,13 @@ else
 fi
 
 printf '%s\n' "$setup_output" >>"$log_file"
+
+python3 "${script_dir}/receiver_feedback_monitor.py" \
+  --listen-host "$feedback_listen_host" \
+  --listen-port "$feedback_listen_port" \
+  --state-file "$feedback_state_file" \
+  --log-file "$log_file" >/dev/null 2>&1 &
+feedback_pid=$!
 
 rate_args=()
 target_label="不限速"
@@ -176,6 +193,9 @@ if [ "$run_until_stopped" -eq 1 ]; then
 fi
 
 DEMO_TERMINAL_IFNAME="$ifname"
+DEMO_FEEDBACK_STATE_FILE="$feedback_state_file"
+DEMO_FEEDBACK_MATCH_IP="$dst_ip"
+export DEMO_FEEDBACK_LISTEN_HOST DEMO_FEEDBACK_LISTEN_PORT DEMO_FEEDBACK_STATE_FILE DEMO_FEEDBACK_MATCH_IP DEMO_TERMINAL_IFNAME
 print_single_run_status_block \
   "$ifname" \
   "$src_ip" \
@@ -187,11 +207,11 @@ print_single_run_status_block \
   "$display_log_file"
 
 if [ "$run_until_stopped" -eq 1 ]; then
-  if ! DEMO_TERMINAL_IFNAME="$DEMO_TERMINAL_IFNAME" DEMO_XDP_BACKEND="$backend" stdbuf -oL -eL "${cmd[@]}" 2>&1 | pretty_print_demo_sender_stream "$log_file"; then
+  if ! DEMO_XDP_BACKEND="$backend" stdbuf -oL -eL "${cmd[@]}" 2>&1 | pretty_print_demo_sender_stream "$log_file"; then
     exit 1
   fi
 else
-  if ! DEMO_TERMINAL_IFNAME="$DEMO_TERMINAL_IFNAME" DEMO_XDP_BACKEND="$backend" stdbuf -oL -eL "${cmd[@]}" 2>&1 | pretty_print_demo_sender_stream "$log_file"; then
+  if ! DEMO_XDP_BACKEND="$backend" stdbuf -oL -eL "${cmd[@]}" 2>&1 | pretty_print_demo_sender_stream "$log_file"; then
     exit 1
   fi
 fi

@@ -54,6 +54,10 @@ port2_src_port="${DEMO_PORT2_SRC_PORT:-9999}"
 port2_dst_port="${DEMO_PORT2_DST_PORT:-9999}"
 
 attached_ifaces=()
+feedback_pid=""
+feedback_state_file=""
+feedback_listen_host="${DEMO_FEEDBACK_LISTEN_HOST:-0.0.0.0}"
+feedback_listen_port="${DEMO_FEEDBACK_LISTEN_PORT:-9999}"
 
 case "$duration_sec" in
   ''|*[!0-9]*)
@@ -84,12 +88,18 @@ mkdir -p "$log_root"
 timestamp="$(date '+%Y%m%d_%H%M%S')"
 log_file="${log_root}/send_multi_${timestamp}.log"
 display_log_file="$(relative_log_path "$repo_root" "$log_file")"
+feedback_state_file="$(mktemp "${temp_root}/receiver_feedback_state.XXXXXX.json")"
 
 cleanup() {
+  if [ -n "$feedback_pid" ]; then
+    kill "$feedback_pid" >/dev/null 2>&1 || true
+    wait "$feedback_pid" >/dev/null 2>&1 || true
+  fi
   local ifname
   for ifname in "${attached_ifaces[@]:-}"; do
     sudo -n ip link set dev "$ifname" xdp off >/dev/null 2>&1 || true
   done
+  [ -n "$feedback_state_file" ] && rm -f "$feedback_state_file"
 }
 trap cleanup EXIT
 
@@ -110,6 +120,20 @@ for ifname in "$port0_ifname" "$port1_ifname" "$port2_ifname"; do
   fi
   printf '%s\n' "$setup_output" >>"$log_file"
 done
+
+python3 "${script_dir}/receiver_feedback_monitor.py" \
+  --listen-host "$feedback_listen_host" \
+  --listen-port "$feedback_listen_port" \
+  --state-file "$feedback_state_file" \
+  --log-file "$log_file" >/dev/null 2>&1 &
+feedback_pid=$!
+
+DEMO_FEEDBACK_STATE_FILE="$feedback_state_file"
+DEMO_FEEDBACK_MATCH_IP_sender0="$port0_dst_ip"
+DEMO_FEEDBACK_MATCH_IP_sender1="$port1_dst_ip"
+DEMO_FEEDBACK_MATCH_IP_sender2="$port2_dst_ip"
+export DEMO_FEEDBACK_LISTEN_HOST DEMO_FEEDBACK_LISTEN_PORT DEMO_FEEDBACK_STATE_FILE
+export DEMO_FEEDBACK_MATCH_IP_sender0 DEMO_FEEDBACK_MATCH_IP_sender1 DEMO_FEEDBACK_MATCH_IP_sender2
 
 print_multi_run_status_block \
   "端口 0" \

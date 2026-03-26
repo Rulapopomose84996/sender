@@ -25,3 +25,7 @@ build.ninja
 *.swp
 *.swo
 /tempdata/
+
+# Python cache artifacts
+__pycache__/
+*.pyc
