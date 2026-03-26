@@ -102,6 +102,15 @@
 - [x] 完成验证并记录结果
 - **Status:** complete
 
+### 阶段 11：receiver 反馈接入与聚合
+
+- [x] 阅读 `docs/发送端对接说明_AF_XDP.md`，确认 receiver 反馈字段与边界
+- [x] 为 sender 反馈监听、终端摘要和详细日志落盘补测试
+- [x] 实现 receiver 单向 UDP JSON 反馈监听
+- [x] 实现反馈状态聚合、日志落盘与基础异常判定
+- [x] 更新当前文档并完成验证
+- **Status:** complete
+
 ## 已做决策
 
 | 决策 | 原因 |

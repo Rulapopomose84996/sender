@@ -223,3 +223,17 @@
   - 平均速率（Gbps）
   - 状态
 - 多口 heartbeat 现在新增原始 `wire_bytes` 字段，便于终端摘要展示“已发数据量”而不只是速率。
+- 当前 sender 已实现 receiver 反馈接入：
+  - 启动时自动监听本地 UDP 反馈口，默认 `0.0.0.0:9999`
+  - 详细日志会记录 `receiver_feedback_raw ...`
+  - 终端摘要当前已能聚合：
+    - `rx_packets`
+    - `loss_rate`
+    - `gbps`
+  - 若 receiver 反馈未来补上 `rx_bytes`，sender 终端即可直接显示真实“接收数据量（MiB）”
+- 当前 sender 基础反馈异常判定已经落地：
+  - `等待反馈`
+  - `反馈超时`
+  - `接收丢包告警`
+  - `接收停滞`
+  - `正常`

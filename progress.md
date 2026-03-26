@@ -340,6 +340,20 @@
 - 已验证：
   - 手工核对 `docs/发送端默认实现说明.md`、`docs/接收端适配说明.md`、`docs/runtime.md` 与当前脚本行为一致
   - `rg -n \"5010|5011|5012|4010|4011|4012|9999|DEMO_LOG_DIR|logs/|本次发射状态|实时摘要\" AGENTS.md docs/*.md docs/*/*.md` 已确认活动文档口径一致
+
+### receiver 反馈接入与状态聚合
+
+- **Status:** complete
+- 已完成：
+  - 新增 `scripts/receiver_feedback_monitor.py`
+  - sender 启动时会拉起本地 UDP 反馈监听，默认 `0.0.0.0:9999`
+  - 终端摘要已能显示接收报文数、丢包率、接收速率与反馈状态
+  - 详细日志已能写入 `receiver_feedback_raw ...`
+  - 已落地基础异常判定：等待反馈 / 反馈超时 / 接收丢包告警 / 接收停滞 / 正常
+- 已验证：
+  - `ctest --test-dir build --output-on-failure -R 'XdpTxTest\\.(SinglePortRunScriptShowsReceiverFeedbackInRealtimeSummary|SinglePortRunScriptWritesReceiverFeedbackToDetailedLog)'` -> `2/2` 通过
+  - `ctest --test-dir build --output-on-failure` -> `86/86` 通过
+  - `python3 -m py_compile scripts/receiver_feedback_monitor.py && bash -n scripts/terminal_log_helpers.sh && bash -n scripts/run_demo.sh && bash -n scripts/run_demo_multi.sh` -> 通过
   - root 三口真实 `5s` 复测：
     - `sender0=5.0742`
     - `sender1=4.69952`
