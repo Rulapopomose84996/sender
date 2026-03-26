@@ -42,6 +42,8 @@ sudo env \
 - 单口持续发送，直到人工 `Ctrl+C` 或发送 `SIGTERM`
 - 终端先输出“本次发射状态”
 - 运行中默认每 `30s` 输出一次“实时摘要”
+- 默认会监听接收端反馈：
+  - `0.0.0.0:9999`
 - 详细日志完整落盘到项目根目录 `logs/`
 - `DEMO_DURATION_SEC` 不再作为截止时间使用
 
@@ -94,6 +96,8 @@ DEMO_DURATION_SEC=30 \
 如需覆盖，可用环境变量：
 
 - `DEMO_LOG_DIR`
+- `DEMO_FEEDBACK_LISTEN_HOST`
+- `DEMO_FEEDBACK_LISTEN_PORT`
 - `DEMO_PORT0_IFNAME`、`DEMO_PORT1_IFNAME`、`DEMO_PORT2_IFNAME`
 - `DEMO_PORT0_CPU`、`DEMO_PORT1_CPU`、`DEMO_PORT2_CPU`
 - `DEMO_PORT0_TARGET_GBPS`、`DEMO_PORT1_TARGET_GBPS`、`DEMO_PORT2_TARGET_GBPS`
@@ -108,6 +112,7 @@ DEMO_DURATION_SEC=30 \
 - 周期性运行日志采用 `30s` 心跳
 - 终端默认只显示“本次发射状态 + 实时摘要 / 结束摘要 / 结束汇总”
 - 详细调试日志默认写入项目根目录 `logs/`
+- sender 当前已接收并聚合 receiver 单向 UDP JSON 反馈
 - 退出时输出每口 final summary 与总 aggregate summary
 - 首轮多口测试先看发送段性能，不先承诺接收端应用处理结论
 - 接收端联调和接收端应用适配不属于当前完成定义
@@ -148,5 +153,6 @@ DEMO_DURATION_SEC=30 \
 - `DEMO_XDP_BACKEND` 支持 `auto`、`real`、`mock`
 - 默认端口口径当前统一为 `9999 -> 9999`
 - `DEMO_LOG_DIR` 可覆盖默认日志落盘目录；默认是项目根目录 `logs/`
+- `DEMO_FEEDBACK_LISTEN_HOST` / `DEMO_FEEDBACK_LISTEN_PORT` 可覆盖 sender 本地反馈监听地址；默认 `0.0.0.0:9999`
 - 三口模式下 `stats_interval_ms` 最小为 `30000`
 - 单口阶段证据与事实请看 [`docs/baselines/环境硬件工具基线.md`](baselines/环境硬件工具基线.md)
